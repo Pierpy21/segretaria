@@ -1,5 +1,8 @@
 "use client";
 
+import { revealDetail } from "@/app/lib/reveal-detail";
+import { useSearchParams } from "next/navigation";
+
 import { useState, type FormEvent } from "react";
 import { Plus, X, Bot, User, Trash2, GripVertical, Filter, LoaderCircle } from "lucide-react";
 import { BOARD_COLUMNS, PRIORITY_COLOR } from "@/app/constants/maintenance";
@@ -29,12 +32,13 @@ function errorMessage(err: unknown): string {
 // ─── Component ──────────────────────────────────────────────────────────────
 
 export default function MaintenancePage() {
+  const params = useSearchParams();
   const tasksHook = useApiData<BoardTask[]>("/api/tasks");
   const tasks = tasksHook.data ?? [];
   const terms = useTerms();
 
   const [filterSource, setFilterSource] = useState<FilterSource>("all");
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(params.get("id"));
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
   const [showNewModal, setShowNewModal] = useState(false);
   const [form, setForm] = useState<NewTaskForm>(EMPTY_FORM);
@@ -125,14 +129,14 @@ export default function MaintenancePage() {
       <div className="bg-surface rounded-2xl border border-line p-5">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h2 className="text-sm font-semibold text-ink">{terms.tasksLabel}</h2>
-            <p className="text-xs text-ink-muted">{terms.tasksSubtitle}</p>
+            <h2 className="text-sm font-semibold text-ink">Bacheca · {terms.tasksLabel}</h2>
+
           </div>
           <button
             onClick={() => setShowNewModal(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-accent-ink bg-accent hover:bg-accent-hover transition-colors"
           >
-            <Plus size={13} /> Aggiungi Attività
+            <Plus size={13} /> Nuova attività
           </button>
         </div>
 
@@ -143,7 +147,7 @@ export default function MaintenancePage() {
             <p className="text-lg font-bold text-ink">{allTasksCount}</p>
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase text-ink-muted mb-1">Task AI</p>
+            <p className="text-[10px] font-bold uppercase text-ink-muted mb-1">Con IA</p>
             <p className="text-lg font-bold text-emerald-700">{aiTasksCount}</p>
           </div>
           <div>
@@ -168,7 +172,7 @@ export default function MaintenancePage() {
               }`}
           >
             <Filter size={12} />
-            {f === "all" ? "Tutte le Attività" : f === "ai" ? "Solo AI" : "Solo Personale"}
+            {f === "all" ? "Tutte" : f === "ai" ? "Solo AI" : "Personale"}
           </button>
         ))}
       </div>
@@ -223,7 +227,7 @@ export default function MaintenancePage() {
                 {/* Tasks */}
                 <div className="flex-1 p-3 space-y-2 overflow-y-auto max-h-[520px]">
                   {filtered.length === 0 ? (
-                    <p className="text-[10px] text-ink-muted italic py-2">Nessun task.</p>
+                    <p className="text-[10px] text-ink-muted italic py-2">Nessuna attività.</p>
                   ) : (
                     filtered.map(task => (
                       <div
@@ -237,16 +241,16 @@ export default function MaintenancePage() {
                       >
                         <div className="flex items-start gap-2 mb-2">
                           <GripVertical size={12} className="mt-0.5 text-ink-muted flex-shrink-0" />
-                          <p className="text-[11px] font-medium text-ink flex-1 leading-tight">{task.title}</p>
+                          <p className="text-[13px] font-medium text-ink flex-1 leading-tight">{task.title}</p>
                         </div>
                         <div className="flex items-center justify-between ml-5">
                           <span
-                            className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
+                            className="text-[11px] font-bold px-1.5 py-0.5 rounded-full"
                             style={{ backgroundColor: `${PRIORITY_COLOR[task.priority]}18`, color: PRIORITY_COLOR[task.priority] }}
                           >
-                            {task.priority}
+                            {{ high: "Alta", medium: "Media", low: "Bassa" }[task.priority]}
                           </span>
-                          <span className="flex items-center gap-1 text-[9px] text-ink-muted">
+                          <span className="flex items-center gap-1 text-[11px] text-ink-muted">
                             {task.ai ? (
                               <>
                                 <Bot size={10} className="text-emerald-700" />
@@ -255,7 +259,7 @@ export default function MaintenancePage() {
                             ) : (
                               <>
                                 <User size={10} className="text-ink-muted" />
-                                <span>Human</span>
+                                <span>Staff</span>
                               </>
                             )}
                           </span>
@@ -272,14 +276,14 @@ export default function MaintenancePage() {
 
       {/* Task detail panel */}
       {selectedTask && (
-        <div className="bg-surface rounded-2xl border border-line p-5">
+        <div key={selectedTask.id} ref={revealDetail} className="bg-surface rounded-2xl border border-line p-5">
           <div className="flex items-start justify-between mb-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <h3 className="text-sm font-semibold text-ink">{selectedTask.title}</h3>
                 {selectedTask.ai && (
                   <span className="flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800">
-                    <Bot size={8} /> AI Generated
+                    <Bot size={8} /> Creata con IA
                   </span>
                 )}
               </div>

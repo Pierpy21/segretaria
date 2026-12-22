@@ -1,31 +1,43 @@
 @import "tailwindcss";
 
-/* Palette SegretarIA: sfondo #F5EFE2, testo #4B2D20, accento #E04A95 */
+/* C.PINSAI · tavolozza condivisa con Ristoro */
 :root {
-  --background: #f5efe2;
-  --foreground: #4b2d20;
-  --surface: #ffffff;
-  --surface-muted: #f5efe2;
-  --line: #e8dfcd;
-  --line-strong: #d9ccb4;
-  --ink: #4b2d20;
-  --ink-muted: #7a6256;
-  --accent: #e04a95;
-  --accent-hover: #c93d83;
-  --accent-soft: #fbe3ef;
-  --accent-text: #e04a95;
-  --accent-ink: #ffffff;
-  --sidebar: #f5efe2;
-  --sidebar-hover: #ebe2d0;
-  --sidebar-ink: #4b2d20;
-  --sidebar-ink-muted: #7a6256;
-  --brand: #652700;
-  --brand-hover: #7a3a12;
-  --brand-ink: #fff8f0;
-  --brand-ink-muted: #e6cfc0;
+  --cream: #f5efe2;
+  --cream-50: #fbf8f1;
+  --pink: #e04a95;
+  --pink-light: #f59ac6;
+  --brown: #4b2d20;
+  --brown-700: #3a2218;
+  --brown-800: #2a1810;
+  --brown-900: #1c100b;
+  --background: var(--cream);
+  --foreground: var(--brown);
+  --surface: var(--cream-50);
+  --surface-muted: var(--cream);
+  --line: rgb(75 45 32 / .16);
+  --line-strong: rgb(75 45 32 / .32);
+  --ink: var(--brown);
+  --ink-muted: rgb(75 45 32 / .78);
+  --accent: var(--pink);
+  --accent-hover: var(--pink);
+  --accent-soft: rgb(224 74 149 / .12);
+  --accent-text: var(--brown);
+  --accent-ink: white;
+  --sidebar: var(--cream);
+  --sidebar-hover: rgb(75 45 32 / .06);
+  --sidebar-ink: var(--brown);
+  --sidebar-ink-muted: var(--ink-muted);
+  --brand: var(--brown);
+  --brand-hover: var(--brown-700);
+  --brand-ink: var(--cream);
+  --brand-ink-muted: rgb(245 239 226 / .74);
 }
 
 @theme inline {
+  --color-pink: var(--pink);
+  --color-blush: var(--pink-light);
+  --color-cocoa: var(--brown-800);
+  --font-mono: Menlo, ui-monospace, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
@@ -47,13 +59,99 @@
   --color-brand-hover: var(--brand-hover);
   --color-brand-ink: var(--brand-ink);
   --color-brand-ink-muted: var(--brand-ink-muted);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-montserrat), system-ui, sans-serif;
 }
-
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: var(--font-montserrat), system-ui, sans-serif;
+  letter-spacing: -.015em;
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer base {
+  h1, h2, h3 { letter-spacing: -.035em; font-weight: 680; }
+  button:enabled, summary { cursor: pointer; }
+  button, a { transition: background-color .16s, color .16s, border-color .16s; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  input, select, textarea { accent-color: var(--accent); }
+}
+
+.brand-lockup {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  font: 800 1.88rem/1 var(--font-montserrat), sans-serif;
+  letter-spacing: -.03em;
+  color: var(--brand);
+}
+.brand-dot { width: .3em; height: .3em; margin: 0 .06em; border-radius: 50%; background: var(--pink); }
+.brand-lockup > :last-child {
+  font-size: .365em;
+  letter-spacing: .36em;
+  padding-left: .36em;
+  margin-top: .48em;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.studio-page {
+  --text-xs: .8125rem;
+  --text-sm: .90625rem;
+  --radius-2xl: 1.25rem;
+}
+.studio-page :is(input:not([type=checkbox],[type=radio],[type=color]),textarea,select).border,
+main form :is(input,textarea,select).border {
+  background-color: #fff;
+  border-color: rgb(75 45 32 / .5);
+  min-height: 2.5rem;
+}
+.studio-page :is(input,textarea,select).border:focus,
+main form :is(input,textarea,select).border:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(224 74 149 / .12);
+}
+.studio-page button.bg-accent.rounded-lg { min-height: 2.5rem; border-radius: .75rem; }
+.studio-page h2.text-sm { font-size: 1.04rem; }
+.fixed.inset-0[class*="bg-sidebar/"] { background: #2a18105c; backdrop-filter: blur(3px); }
+
+/* Azioni rosa: contrasto e icone coerenti in ogni stato. */
+:is(button,a,[role="button"]):is(.bg-accent,.bg-pink) {
+  color: #fff;
+  font-weight: 700;
+}
+:is(button:enabled,a):is(.bg-accent,.bg-pink):hover {
+  box-shadow: inset 0 0 0 100px rgb(28 16 11 / .1);
+}
+:is(button,a).bg-accent svg { color: currentColor; }
+.fixed.inset-0.backdrop-blur-xs > .bg-surface { max-height: 90dvh; overflow-y: auto; }
+
+header .brand-lockup { font-size: 1.37rem; }
+@media (max-width: 639px) {
+  .studio-page header .brand-lockup { font-size: 1.22rem; }
+  .studio-page header h1 + p { font-size: .75rem; }
+}
+@media (max-width: 374px) {
+  .studio-page [aria-label="Riepilogo"] a { padding-inline: .65rem; }
+  .studio-page [aria-label="Riepilogo"] svg[viewBox="0 0 96 90"] { width: 2rem; }
+}
+
+@media print {
+  body:has(.quote-detail) :is(aside, nav, header, button) { display:none; }
+  body:has(.quote-detail) :is(main, #root, div):has(.quote-detail) {
+    display:block;
+    height:auto;
+    overflow:visible;
+    padding:0;
+    margin:0;
+  }
+  div:has(> .quote-detail) > :not(.quote-detail) { display:none; }
+  .quote-detail { position:static; }
+}
+@media (min-width: 900px) and (max-width: 1359px) {
+  .summary-metric { position: relative; padding-inline: clamp(14px, 1.65vw, 22px); }
+  .summary-metric > svg { position: absolute; top: 14px; right: 12px; width: clamp(50px, 5vw, 65px); }
+  .summary-metric > div > :last-child { font-size: 11px; }
 }

@@ -14,7 +14,7 @@ export const BTN_PRIMARY =
 export const BTN_SECONDARY =
   "px-3 py-1.5 rounded-lg text-xs font-bold text-ink bg-surface-muted border border-line-strong hover:bg-line transition-colors disabled:opacity-60";
 export const BTN_SMALL =
-  "px-2.5 py-1 rounded-lg text-[11px] font-bold text-accent-text bg-accent/10 hover:bg-accent/20 transition-colors disabled:opacity-60";
+  "px-2.5 py-1 rounded-lg text-[11px] font-bold text-white bg-accent hover:bg-accent-hover transition-colors disabled:opacity-60";
 export const BTN_DANGER =
   "px-2.5 py-1 rounded-lg text-[11px] font-bold text-red-800 bg-red-50 border border-red-200 hover:bg-red-100 transition-colors disabled:opacity-60";
 

@@ -60,7 +60,7 @@ export default function AccountantSummaryPage() {
       sub: `${quotes.length} ${quotePlural.toLowerCase()}`,
       up: true,
       icon: Wallet,
-      accent: "#da528a",
+      accent: "#e04a95",
       spark: [quotes.length],
     },
   ];
@@ -68,9 +68,9 @@ export default function AccountantSummaryPage() {
   const statusMap = quoteStatusMap(terms);
 
   return (
-    <>
+    <div className="space-y-5">
       <KpiCards data={kpis} />
       <QuotesTable data={quotes.slice(0, 10)} statusMap={statusMap} />
-    </>
+    </div>
   );
 }

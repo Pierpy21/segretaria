@@ -20,7 +20,7 @@ type Editor = { mode: "create"; assetType: string } | { mode: "edit"; asset: Cli
 
 const EMPTY_DRAFT: AssetDraft = { name: "", identifier: "", note: "", attributes: {} };
 
-const BUTTON_CLASS = "px-2.5 py-1 rounded-lg text-[11px] font-bold text-accent-text bg-accent/10 hover:bg-accent/20 transition-colors";
+const BUTTON_CLASS = "px-2.5 py-1 rounded-lg text-[11px] font-bold text-white bg-accent hover:bg-accent-hover transition-colors";
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : "Operazione non riuscita. Riprova.";
