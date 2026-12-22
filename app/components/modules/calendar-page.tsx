@@ -1,5 +1,8 @@
 "use client";
 
+import { revealDetail } from "@/app/lib/reveal-detail";
+import { useRouter, useSearchParams } from "next/navigation";
+
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Calendar,
@@ -98,12 +101,16 @@ function emptyForm(date: string): EventForm {
 // ─── Component ──────────────────────────────────────────────────────────────
 
 export default function CalendarPage() {
+  const params = useSearchParams();
+  const router = useRouter();
   const terms = useTerms();
-  const [view, setView] = useState<ViewMode>("Month");
-  const [selectedDate, setSelectedDate] = useState(() => toISODate(new Date()));
-  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [form, setForm] = useState<EventForm>(() => emptyForm(toISODate(new Date())));
+  const day = params.get("giorno") ?? "";
+  const validDay = /^\d{4}-\d{2}-\d{2}$/.test(day) && toISODate(parseISODate(day)) === day;
+  const [view, setView] = useState<ViewMode>(validDay ? "Day" : "Month");
+  const [selectedDate, setSelectedDate] = useState(() => validDay ? day : toISODate(new Date()));
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(params.get("id"));
+  const [showAddModal, setShowAddModal] = useState(params.has("nuovo"));
+  const [form, setForm] = useState<EventForm>(() => emptyForm(selectedDate));
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -206,6 +213,15 @@ export default function CalendarPage() {
     setSyncErrors([]);
   }
 
+  useEffect(() => {
+    if (!showAddModal || submitting) return;
+    function close(e: KeyboardEvent) {
+      if (e.key === "Escape") closeAddModal();
+    }
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  });
+
   // ── Provider ──
 
   function setBusy(provider: SyncProvider, value: boolean) {
@@ -303,6 +319,9 @@ export default function CalendarPage() {
   }
 
   function closeAddModal() {
+    if (params.has("nuovo")) {
+      router.replace(validDay ? "/agenda?giorno=" + day : "/agenda");
+    }
     setShowAddModal(false);
     setFormError(null);
   }
@@ -376,7 +395,7 @@ export default function CalendarPage() {
   ];
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-4 items-start">
+    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_300px] gap-4 items-start">
       {/* ── Main column ── */}
       <div className="space-y-4 min-w-0">
         {bannerMessages.length > 0 && (
@@ -396,13 +415,13 @@ export default function CalendarPage() {
         <div className="bg-surface rounded-2xl overflow-hidden flex flex-col border border-line">
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3 sm:py-4 border-b border-line">
             <div>
-              <h2 className="text-sm font-semibold text-ink">Agenda & Appuntamenti Studio</h2>
+              <h2 className="text-sm font-semibold text-ink">Calendario</h2>
               <p className="text-xs text-ink-muted">
-                Planning dello studio
+                Orari dello studio
                 {(eventsHook.loading || syncing) && <span className="ml-2 text-[10px] text-ink-muted">Aggiornamento…</span>}
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2">
               <div className="flex items-center gap-1">
                 <button
                   onClick={() => shiftDate(-1)}
@@ -416,7 +435,7 @@ export default function CalendarPage() {
                   onClick={goToToday}
                   title="Torna a oggi"
                   aria-label="Torna a oggi"
-                  className={`min-w-[13rem] sm:min-w-[15rem] whitespace-nowrap text-center px-2 py-1 rounded-lg text-sm font-semibold text-ink transition-colors
+                  className={`min-w-[10rem] sm:min-w-[15rem] whitespace-nowrap text-center px-2 py-1 rounded-lg text-sm font-semibold text-ink transition-colors
                     ${isTodayVisible ? "cursor-default" : "cursor-pointer hover:bg-surface-muted"}`}
                 >
                   {headerLabel}
@@ -446,7 +465,7 @@ export default function CalendarPage() {
                 onClick={openAddModal}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-accent-ink bg-accent hover:bg-accent-hover transition-colors"
               >
-                <Plus size={13} /> Nuovo Appuntamento
+                <Plus size={13} /> Nuovo appuntamento
               </button>
             </div>
           </div>
@@ -475,7 +494,7 @@ export default function CalendarPage() {
                           key={cell.date}
                           onClick={() => cell.inMonth && openDay(cell.date)}
                           disabled={!cell.inMonth}
-                          className={`min-h-[92px] p-1.5 flex flex-col gap-1 border-b border-r border-line text-left
+                          className={`min-w-0 min-h-16 sm:min-h-[92px] p-0.5 sm:p-1.5 flex flex-col gap-1 border-b border-r border-line text-left
                             ${!cell.inMonth ? "bg-surface-muted/60 cursor-default" : "hover:bg-surface-muted cursor-pointer"}`}
                         >
                           <span
@@ -484,20 +503,20 @@ export default function CalendarPage() {
                           >
                             {cell.dateNum}
                           </span>
-                          <div className="flex flex-col gap-1">
+                          {cellEvents.length > 0 && <span className="sm:hidden mx-auto bg-surface-muted rounded-full px-1.5 text-[11px] font-semibold">{cellEvents.length}</span>}
+                          <div className="hidden sm:flex w-full flex-col gap-1">
                             {cellEvents.slice(0, 2).map(ev => (
                               <span
                                 key={ev.id}
                                 onClick={e => { e.stopPropagation(); setSelectedEventId(ev.id); }}
-                                className={`text-[9px] leading-tight px-1 py-0.5 rounded truncate font-semibold
-                                  ${ev.isAiGenerated ? "ring-1 ring-inset ring-emerald-300" : ""}`}
-                                style={{ backgroundColor: `${ev.color}1a`, color: ev.color }}
+                                className="text-[11px] leading-tight px-1 py-1 bg-white rounded border-l-[3px] truncate font-semibold"
+                                style={{ borderColor: ev.color }}
                               >
                                 {ev.time} {ev.title}
                               </span>
                             ))}
                             {cellEvents.length > 2 && (
-                              <span className="text-[9px] font-semibold text-ink-muted">+{cellEvents.length - 2} more</span>
+                              <span className="text-[11px] font-semibold text-ink-muted">+{cellEvents.length - 2} altri</span>
                             )}
                           </div>
                         </button>
@@ -509,9 +528,9 @@ export default function CalendarPage() {
 
               {/* Week view */}
               {view === "Week" && (
-                <div className="grid grid-cols-7">
+                <div className="grid grid-cols-7 overflow-x-auto">
                   {weekCells.map((cell, i) => (
-                    <div key={cell.date} className="p-2.5 flex flex-col gap-1.5 border-r border-line last:border-r-0 min-h-[220px]">
+                    <div key={cell.date} className="min-w-0 p-0.5 sm:p-1.5 flex flex-col gap-1.5 border-r border-line last:border-r-0 min-h-[220px]">
                       <div className="text-center mb-1">
                         <p className={`text-[10px] font-bold uppercase tracking-wider ${cell.isToday ? "text-accent-text" : "text-ink-muted"}`}>
                           {DAYS_OF_WEEK[i]}
@@ -552,7 +571,7 @@ export default function CalendarPage() {
 
         {/* Selected event detail */}
         {selectedEvent && (
-          <div className="bg-surface rounded-2xl border border-line p-4 flex items-start gap-3">
+          <div key={selectedEvent.id} ref={revealDetail} className="bg-surface rounded-2xl border border-line p-4 flex items-start gap-3">
             <span className="w-2.5 h-2.5 rounded-full mt-1 flex-shrink-0" style={{ backgroundColor: selectedEvent.color }} />
             <EventDetail event={selectedEvent} deleting={deleting} onDelete={() => deleteEvent(selectedEvent)} />
             <button
@@ -571,7 +590,7 @@ export default function CalendarPage() {
         {/* Sync status */}
         <div className="bg-surface rounded-2xl border border-line p-4">
           <div className="flex items-center justify-between mb-3">
-            <p className="text-xs font-bold text-ink">Calendar Sync</p>
+            <p className="text-xs font-bold text-ink">Calendari</p>
             <button
               onClick={() => void syncNow()}
               disabled={syncing || !anyConnected}
@@ -600,8 +619,8 @@ export default function CalendarPage() {
         </div>
 
         {/* Reminders */}
-        <div className="bg-surface rounded-2xl border border-line p-4">
-          <p className="text-xs font-bold text-ink mb-3">System Reminders & Maintenance Alarms</p>
+        <div id="promemoria" className="bg-surface rounded-2xl border border-line p-4">
+          <p className="text-xs font-bold text-ink mb-3">Promemoria</p>
 
           {remindersHook.loading ? (
             <SkeletonRows rows={3} className="h-7" />
@@ -613,7 +632,7 @@ export default function CalendarPage() {
                 {priorityGroups.map(group => group.items.length > 0 && (
                   <div key={group.priority}>
                     <p className="text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: PRIORITY_COLOR[group.priority] }}>
-                      {group.priority} · {group.items.length}
+                      {({ high: "Alta", medium: "Media", low: "Bassa" })[group.priority]} · {group.items.length}
                     </p>
                     <div className="space-y-1.5">
                       {group.items.map(r => (
@@ -671,12 +690,12 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      {/* ── Add Event modal (Nuovo Appuntamento) ── */}
+      {/* ── Add Event modal (Nuovo appuntamento) ── */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 bg-sidebar/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-surface rounded-2xl border-2 border-line-strong w-full max-w-sm p-5 shadow-2xl">
+          <div className="bg-surface rounded-2xl border-2 border-line-strong w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 shadow-xl">
             <div className="flex items-center justify-between mb-4 pb-2 border-b border-line">
-              <p className="text-base font-bold text-ink">Nuovo Appuntamento Studio</p>
+              <p className="text-base font-bold text-ink">Nuovo appuntamento</p>
               <button
                 onClick={closeAddModal}
                 className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-muted transition-colors"
@@ -811,7 +830,7 @@ export default function CalendarPage() {
                 disabled={submitting}
                 className="px-4 py-2 rounded-xl text-xs font-bold text-accent-ink bg-accent hover:bg-accent-hover shadow-sm transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                {submitting ? "Salvataggio…" : "Fissa Appuntamento"}
+                {submitting ? "Salvataggio…" : "Fissa appuntamento"}
               </button>
             </div>
           </div>
@@ -823,7 +842,7 @@ export default function CalendarPage() {
         <div className="fixed inset-0 z-50 bg-sidebar/60 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={submitApple}
-            className="bg-surface rounded-2xl border-2 border-line-strong w-full max-w-sm p-5 shadow-2xl space-y-3.5"
+            className="bg-surface rounded-2xl border-2 border-line-strong w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 shadow-xl space-y-3.5"
           >
             <div className="flex items-center justify-between pb-2 border-b border-line">
               <p className="text-base font-bold text-ink">Collega Apple Calendar</p>
@@ -914,20 +933,19 @@ function EventChip({ event, onClick, expanded }: { event: CalendarEventData; onC
   return (
     <button
       onClick={onClick}
-      className={`w-full text-left rounded-lg px-2 py-1.5 border-l-[2.5px] transition-colors hover:brightness-95
-        ${event.isAiGenerated ? "ring-1 ring-inset ring-emerald-200" : ""}`}
-      style={{ backgroundColor: `${event.color}14`, borderColor: event.color }}
+      className={`w-full text-left rounded-lg bg-white border-l-[3px] hover:bg-surface-muted ${expanded ? "px-4 py-3" : "px-0.5 sm:px-1.5 py-2"}`}
+      style={{ borderColor: event.color }}
     >
-      <div className="flex items-center gap-1">
-        <p className="font-semibold text-[10px]" style={{ color: event.color }}>{event.time}</p>
+      <div className="flex items-center flex-wrap gap-1">
+        <p className={expanded ? "font-bold text-sm" : "font-semibold text-[10px] sm:text-[11px]"}>{event.time}{expanded && event.endTime && " – "+event.endTime}</p>
         {event.isAiGenerated && (
-          <span className="flex items-center gap-0.5 text-[9px] font-bold px-1 py-0.5 rounded-full bg-emerald-50 text-emerald-800">
-            <Bot size={7} /> AI
+          <span className="hidden sm:flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-pink text-white">
+            <Bot size={11} /> AI
           </span>
         )}
       </div>
-      <p className="text-[11px] leading-tight mt-0.5 text-ink">{event.title}</p>
-      {expanded && <p className="text-[10px] leading-snug mt-1 text-ink-muted">{event.description}</p>}
+      <p className={expanded ? "text-sm font-semibold mt-1" : "text-[11px] truncate mt-1"}>{event.title}</p>
+      {expanded && <p className="text-xs mt-1 text-ink-muted">{event.description}</p>}
     </button>
   );
 }
@@ -941,7 +959,7 @@ function EventDetail({ event, deleting, onDelete }: { event: CalendarEventData; 
         <p className="text-sm font-semibold text-ink">{event.title}</p>
         {event.isAiGenerated && (
           <span className="flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800">
-            <Bot size={8} /> AI Scheduled
+            <Bot size={8} /> Prenotato da IA
           </span>
         )}
       </div>
@@ -1011,7 +1029,7 @@ function SyncRow({
         </span>
       </button>
       {notConfigured && (
-        <p className="text-[10px] text-ink-muted px-1">Configura le variabili in .env.example</p>
+        <p className="text-[10px] text-ink-muted px-1">Integrazione non disponibile</p>
       )}
       {rowStatus === "connected" && (provider?.account || lastSync || provider?.calendarName) && (
         <p className="text-[10px] text-ink-muted px-1 truncate">

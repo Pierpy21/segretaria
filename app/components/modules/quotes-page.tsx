@@ -1,7 +1,10 @@
 "use client";
 
+import { revealDetail } from "@/app/lib/reveal-detail";
+import { useSearchParams } from "next/navigation";
+
 import { useState, type FormEvent } from "react";
-import { Plus, X, Check, XCircle, Download, Trash2, LoaderCircle } from "lucide-react";
+import { Plus, X, Check, XCircle, Printer, Trash2, LoaderCircle } from "lucide-react";
 import QuotesTable from "@/app/components/quotas-table";
 import { quoteStatusMap } from "@/app/constants/quotes";
 import { apiFetch } from "@/app/lib/api-client";
@@ -37,6 +40,7 @@ function errorMessage(err: unknown): string {
 // ─── Component ──────────────────────────────────────────────────────────────
 
 export default function QuotesPage() {
+  const params = useSearchParams();
   const quotesHook = useApiData<Quote[]>("/api/quotes");
   const quotes = quotesHook.data ?? [];
   const { data: me } = useMe();
@@ -47,8 +51,8 @@ export default function QuotesPage() {
   const quoteLabel = terms.quoteSingular.toLowerCase();
 
   const [statusFilter, setStatusFilter] = useState<QuoteStatus | "all">("all");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [modal, setModal] = useState<QuoteModal | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(params.get("id"));
+  const [modal, setModal] = useState<QuoteModal | null>(params.has("nuovo") ? { mode: "create" } : null);
   const [form, setForm] = useState<QuoteForm>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -160,15 +164,15 @@ export default function QuotesPage() {
   };
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-4 items-start">
+    <div className={`grid grid-cols-1 ${selectedQuote ? "xl:grid-cols-[minmax(0,1fr)_340px]" : ""} gap-4 items-start`}>
       {/* ── Main column ── */}
       <div className="space-y-4 min-w-0">
         {/* Header */}
         <div className="bg-surface rounded-2xl border border-line p-5">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap gap-2 items-center justify-between mb-4">
             <div>
-              <h2 className="text-sm font-semibold text-ink">{terms.quotePlural}</h2>
-              <p className="text-xs text-ink-muted">{terms.quotesSubtitle}</p>
+              <h2 className="text-sm font-semibold text-ink">Stato dei {terms.quotePlural.toLowerCase()}</h2>
+
             </div>
             <button
               onClick={openCreate}
@@ -233,7 +237,7 @@ export default function QuotesPage() {
 
       {/* ── Sidebar ── */}
       {selectedQuote && (
-        <div className="bg-surface rounded-2xl border border-line p-4 sticky top-[100px]">
+        <div key={selectedQuote.id} ref={revealDetail} className="quote-detail bg-surface rounded-2xl border border-line p-4 sticky top-[100px]">
           <div className="flex items-center justify-between mb-3">
             <p className="text-sm font-semibold text-ink">Dettaglio {terms.quoteSingular}</p>
             <button onClick={() => setSelectedId(null)} className="p-1 rounded-lg text-ink-muted hover:bg-surface-muted" aria-label="Chiudi dettaglio">
@@ -289,11 +293,11 @@ export default function QuotesPage() {
                     onClick={() => void updateStatus(selectedQuote, "declined")}
                     className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-emerald-800 bg-surface border border-emerald-200 hover:bg-emerald-50"
                   >
-                    <XCircle size={12} /> Ricalcola
+                    <XCircle size={12} /> Scarta
                   </button>
                   <button
                     onClick={() => void updateStatus(selectedQuote, "quote_sent")}
-                    className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800"
+                    className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-white bg-accent hover:bg-accent-hover"
                   >
                     <Check size={12} /> Approva & Invia
                   </button>
@@ -302,8 +306,8 @@ export default function QuotesPage() {
             )}
 
             {selectedQuote.status === "quote_sent" && (
-              <button className="w-full flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-semibold text-ink bg-surface-muted hover:bg-line">
-                <Download size={12} /> Scarica PDF Preventivo
+              <button onClick={() => window.print()} className="w-full flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-semibold text-ink bg-surface-muted hover:bg-line">
+                <Printer size={12} /> Stampa o salva in PDF
               </button>
             )}
 

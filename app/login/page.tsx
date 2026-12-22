@@ -1,12 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import { Suspense, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LoaderCircle, LogIn, UserPlus } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { safeNextPath } from "@/lib/auth/safe-next";
 import { normalizePersonName, PERSON_NAME_MAX } from "@/lib/person-name";
-import { BrandMark } from "@/app/components/brand/brand-mark";
 import { BrandWordmark } from "@/app/components/brand/brand-wordmark";
 
 type Mode = "login" | "register";
@@ -133,15 +133,11 @@ function LoginForm() {
 
   return (
     <main className="min-h-screen flex items-center justify-center bg-background p-4">
-      <div className="w-full max-w-sm bg-surface rounded-2xl border border-line p-6 shadow-sm">
-        <div className="mb-5 flex items-center gap-3">
-          <BrandMark size={40} />
-          <div className="min-w-0">
-            <h1 className="leading-tight">
-              <BrandWordmark />
-            </h1>
-            <p className="text-xs text-ink-muted">Accedi alla gestione della tua attività</p>
-          </div>
+      <div className="w-full max-w-sm bg-surface rounded-3xl border border-line p-7 shadow-sm">
+        <div className="mt-3 mb-8 text-center">
+          <Image width={120} height={120} src="/cpinsai-cup.webp" alt="" className="mx-auto -mt-4 -mb-3" />
+          <h1><BrandWordmark /></h1>
+          <p className="text-sm text-ink-muted mt-5">Accedi alla gestione della tua attività</p>
         </div>
 
         <div role="tablist" className="grid grid-cols-2 gap-1 bg-surface-muted border border-line rounded-xl p-1 mb-5">
@@ -152,7 +148,7 @@ function LoginForm() {
               role="tab"
               aria-selected={mode === m}
               onClick={() => switchMode(m)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors
+              className={`px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors
                 ${mode === m ? "bg-accent text-accent-ink" : "text-ink-muted hover:bg-surface-muted"}`}
             >
               {m === "login" ? "Accedi" : "Registrati"}

@@ -107,8 +107,8 @@ export default function InventoryPage() {
             <Boxes size={18} />
           </div>
           <div>
-            <h2 className="text-base font-bold text-ink">{terms.inventoryLabel}</h2>
-            <p className="text-xs text-ink-muted">{terms.inventorySubtitle}</p>
+            <h2 className="text-base font-bold text-ink">{terms.itemPlural}</h2>
+            <p className="text-xs text-ink-muted">{items.length} risultati</p>
           </div>
         </div>
         {canWrite && (

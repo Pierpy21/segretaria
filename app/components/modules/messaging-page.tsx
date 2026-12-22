@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Bot, Search, Send, Check, X, Sparkles, ArrowLeft, LoaderCircle } from "lucide-react";
 import { apiFetch } from "@/app/lib/api-client";
 import { useApiData } from "@/app/hooks/use-api-data";
@@ -19,15 +21,16 @@ function errorMessage(err: unknown): string {
 // ─── Component ──────────────────────────────────────────────────────────────
 
 export default function MessagingPage() {
+  const params = useSearchParams();
   const chatsHook = useApiData<ChatListItem[]>("/api/conversations");
   const chats = chatsHook.data ?? [];
   const { mutate: mutateChats } = chatsHook;
   const terms = useTerms();
 
-  const [tab, setTab] = useState<ChatTab>("Tutte");
+  const [tab, setTab] = useState<ChatTab>(params.get("filtro") === "non-letti" ? "Non lette" : "Tutte");
   const [search, setSearch] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [mobileChatOpen, setMobileChatOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(params.get("id"));
+  const [mobileChatOpen, setMobileChatOpen] = useState(params.has("id"));
   const [draftText, setDraftText] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
   const [sending, setSending] = useState(false);
@@ -54,16 +57,19 @@ export default function MessagingPage() {
     setDraftText(null);
     setActionError(null);
     setMobileChatOpen(true);
-    if (chat.unread > 0) {
-      mutateChats(list => (list ?? []).map(c => (c.id === chat.id ? { ...c, unread: 0 } : c)));
-      // Non bloccante: il contatore si riallinea al prossimo caricamento
-      apiFetch<null>(`/api/conversations/${encodeURIComponent(chat.id)}/read`, { method: "POST" })
-        .catch(() => {
-          /* ignorato */
-        })
-        .finally(refreshBadges);
-    }
   }
+
+  // Stessa lettura sia dalla lista che da un link diretto della dashboard.
+  const reading = useRef<string | null>(null);
+  useEffect(() => {
+    if (!selectedChat?.unread || reading.current === selectedChat.id) return;
+    const id = selectedChat.id;
+    reading.current = id;
+    apiFetch<null>(`/api/conversations/${encodeURIComponent(id)}/read`, { method: "POST" })
+      .then(() => mutateChats(list => (list ?? []).map(c => c.id === id ? { ...c, unread: 0 } : c)))
+      .catch(() => { reading.current = null; })
+      .finally(refreshBadges);
+  }, [selectedChat, mutateChats]);
 
   async function sendMessage(text: string, draftId?: string) {
     if (!selectedId) return;
@@ -111,15 +117,15 @@ export default function MessagingPage() {
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-[300px_1fr] lg:grid-cols-[340px_1fr] gap-4 h-[calc(100vh-170px)] sm:h-[calc(100vh-190px)]">
+    <div className="grid grid-cols-1 md:grid-cols-[300px_1fr] lg:grid-cols-[340px_1fr] gap-4 h-[calc(100dvh-234px)] lg:h-[calc(100dvh-165px)] min-h-[480px]">
       {/* Chat list */}
       <div className={`bg-surface rounded-2xl overflow-hidden flex flex-col border border-line ${
         mobileChatOpen ? "hidden md:flex" : "flex"
       }`}>
         <div className="px-4 py-4 border-b border-line">
-          <h2 className="text-sm font-semibold text-ink">Chat & Comunicazioni</h2>
-          <p className="text-xs text-ink-muted mb-3">{terms.chatSubtitle}</p>
-          <div className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm bg-surface-muted border border-line focus-within:border-accent transition-colors">
+          <h2 className="text-sm font-semibold text-ink">Conversazioni</h2>
+
+          <div className="mt-3 flex items-center gap-2 rounded-xl px-3 py-2 text-sm bg-surface-muted border border-line focus-within:border-accent transition-colors">
             <Search size={13} className="text-ink-muted flex-shrink-0" />
             <input
               type="text"
@@ -166,7 +172,7 @@ export default function MessagingPage() {
                   key={chat.id}
                   onClick={() => selectChat(chat)}
                   className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-colors
-                    ${active ? "bg-accent/10" : "hover:bg-surface-muted"}`}
+                    ${active ? "bg-surface-muted border-l-4 border-l-pink" : "hover:bg-surface-muted"}`}
                 >
                   <div
                     className="w-9 h-9 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold text-white [background-color:var(--avatar-color)]"
@@ -178,7 +184,7 @@ export default function MessagingPage() {
                     <div className="flex items-center gap-1.5 mb-0.5">
                       <span className="text-sm font-semibold text-ink truncate">{chat.name}</span>
                       {chat.ai && (
-                        <span className="flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-accent/10 text-accent-text flex-shrink-0">
+                        <span className="flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-pink text-white flex-shrink-0">
                           <Bot size={8} /> AI
                         </span>
                       )}
@@ -292,7 +298,7 @@ export default function MessagingPage() {
                     disabled={sending}
                     className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-accent-ink bg-accent hover:bg-accent-hover transition-colors disabled:opacity-60"
                   >
-                    {sending ? <LoaderCircle size={13} className="animate-spin" /> : <Check size={13} />} Approva & Invia
+                    {sending ? <LoaderCircle size={13} className="animate-spin" /> : <Check size={13} />} Approva e invia
                   </button>
                 </div>
               </div>
@@ -306,7 +312,7 @@ export default function MessagingPage() {
                 onChange={e => setReplyText(e.target.value)}
                 placeholder="Scrivi un messaggio…"
                 aria-label="Scrivi un messaggio"
-                className="flex-1 rounded-xl px-3.5 py-2 text-sm text-ink bg-surface-muted border border-line outline-none focus:border-accent transition-colors"
+                className="flex-1 min-w-0 rounded-xl px-3.5 py-2 text-sm text-ink bg-surface-muted border border-line outline-none focus:border-accent transition-colors"
               />
               <button
                 type="submit"

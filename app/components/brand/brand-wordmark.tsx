@@ -1,15 +1,9 @@
-interface BrandWordmarkProps {
-  /** "light" su sfondi scuri (sidebar), "default" su sfondi chiari */
-  tone?: "default" | "light";
-  className?: string;
-}
-
-/** Nome del brand: unico punto in cui il wordmark viene scritto con lo stile. */
-export function BrandWordmark({ tone = "default", className = "" }: BrandWordmarkProps) {
-  const base = tone === "light" ? "text-brand-ink" : "text-ink";
+/** Logo del sito C.PINSAI con la linea prodotto di Ristoro. */
+export function BrandWordmark() {
   return (
-    <span className={`font-bold text-xl tracking-tight ${base} ${className}`}>
-      Segretar<span className="text-accent">IA</span>
+    <span className="brand-lockup" role="img" aria-label="C.PINSAI SegretarIA">
+      <span className="inline-flex items-baseline" aria-hidden="true">C<span className="brand-dot"/>PINS<span className="text-pink">AI</span></span>
+      <span aria-hidden="true">Segretar<span className="text-pink">IA</span></span>
     </span>
   );
 }

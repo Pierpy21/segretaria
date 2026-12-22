@@ -1,5 +1,7 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
+
 import { useState, type FormEvent } from "react";
 import Image from "next/image";
 import {
@@ -148,7 +150,7 @@ function ClientAttributesCard({ client, canWrite, canWriteSensitive, onSaved }: 
         {canWrite && draft === null && (
           <button
             onClick={() => setDraft({ ...client.attributes })}
-            className="px-2.5 py-1 rounded-lg text-[11px] font-bold text-accent-text bg-accent/10 hover:bg-accent/20 transition-colors"
+            className="px-2.5 py-1 rounded-lg text-[11px] font-bold text-white bg-accent hover:bg-accent-hover transition-colors"
           >
             Modifica
           </button>
@@ -194,6 +196,7 @@ function ClientAttributesCard({ client, canWrite, canWriteSensitive, onSaved }: 
 // ─── Component ──────────────────────────────────────────────────────────────
 
 export default function ClientsPage() {
+  const params = useSearchParams();
   const clientsHook = useApiData<ClientResponse[]>("/api/clients");
   const clients = clientsHook.data ?? [];
   const { data: me } = useMe();
@@ -204,8 +207,8 @@ export default function ClientsPage() {
   const canWriteSensitive = can(me?.permissions, "sensitive:write");
   const hasAssets = me?.modules.assets === true;
 
-  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<"detail" | "list">("list");
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(params.get("id"));
+  const [viewMode, setViewMode] = useState<"detail" | "list">(params.get("id") ? "detail" : "list");
   const [searchQuery, setSearchQuery] = useState("");
 
   const [showNewModal, setShowNewModal] = useState(false);
@@ -518,7 +521,7 @@ export default function ClientsPage() {
               <div
                 key={c.id}
                 onClick={() => openDetail(c.id)}
-                className="p-4 hover:bg-accent/5 cursor-pointer transition-colors active:bg-accent/10"
+                className="p-4 hover:bg-ink/5 cursor-pointer transition-colors active:bg-ink/10"
               >
                 <div className="flex items-center justify-between gap-3 mb-2">
                   <div className="flex items-center gap-3">
@@ -528,7 +531,7 @@ export default function ClientsPage() {
                       <p className="text-[11px] text-ink-muted">{c.id} · {c.dateOfBirth}</p>
                     </div>
                   </div>
-                  <span className="px-2.5 py-1 rounded-lg text-xs font-bold text-accent-text bg-accent/10">
+                  <span className="px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-pink">
                     Apri →
                   </span>
                 </div>
@@ -563,7 +566,7 @@ export default function ClientsPage() {
                   <tr
                     key={c.id}
                     onClick={() => openDetail(c.id)}
-                    className="hover:bg-accent/5 cursor-pointer transition-colors"
+                    className="hover:bg-ink/5 cursor-pointer transition-colors"
                   >
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
@@ -595,7 +598,7 @@ export default function ClientsPage() {
                       </td>
                     )}
                     <td className="px-5 py-3.5 text-right">
-                      <button className="px-3 py-1.5 rounded-lg text-xs font-bold text-accent-text bg-accent/10 hover:bg-accent/20 transition-colors">
+                      <button className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-accent hover:bg-accent-hover transition-colors">
                         Apri Scheda →
                       </button>
                     </td>
