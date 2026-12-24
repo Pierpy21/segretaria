@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
 import Sidebar from "./sidebar";
+import MobileNav from "./mobile-nav";
 import { PracticeProvider } from "./practice";
 import Header from "./header";
 import { currentNavItem, navText, type NavArea } from "@/app/constants/navigation";
@@ -79,7 +80,8 @@ export default function AppShell({ area, children }: AppShellProps) {
     <PracticeProvider key={pathname} area={area}>
     <div className="flex h-dvh overflow-hidden bg-background">
 
-      <Sidebar badges={badges} onOpen={() => setMobileMenuOpen(true)} area={area} isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
+      <Sidebar badges={badges} area={area} isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
+      <MobileNav area={area} badges={badges} isMenuOpen={mobileMenuOpen} onOpenMenu={() => setMobileMenuOpen(true)} />
 
       <main key={pathname} className="studio-page flex-1 min-w-0 overflow-y-auto" inert={mobileMenuOpen}>
         <div className="mx-auto max-w-[1580px] px-3.5 py-4 sm:px-7 sm:py-5 lg:py-7 xl:p-9 space-y-5 xl:space-y-6 pb-24 sm:pb-24 lg:pb-8">
