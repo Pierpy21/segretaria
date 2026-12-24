@@ -7,8 +7,7 @@ import type { CreateCalendarEventInput } from "@/app/types/api";
 import type { SyncedEvent, SyncProvider } from "@/app/types/calendar-sync";
 import { ALL_DAY_LABEL } from "@/app/lib/calendar-dates";
 import { getCalendarTimeZone, parseToUtcMs } from "@/lib/calendar-sync/time";
-import { isAppointmentStatus, type AppointmentStatus } from "@/app/lib/appointment-status";
-import { NotFoundError, ValidationError } from "@/lib/errors";
+import { ValidationError } from "@/lib/errors";
 import { assertUuid, chunk, dateInZone, first, instantOf, timeInZone } from "./format";
 import { resolveActiveAppointmentType } from "./settings";
 
@@ -44,23 +43,9 @@ export interface ExternalRef {
   externalId: string;
 }
 
-export async function setAppointmentStatus(tx: Tx, companyId: string, id: string, status: AppointmentStatus) {
-  const [updated] = await tx.update(calendarEvents)
-    .set({
-      customMetadata: sql`${calendarEvents.customMetadata} || jsonb_build_object('appointmentStatus', ${status}::text)`,
-      updatedAt: new Date(),
-    })
-    .where(and(eq(calendarEvents.companyId, companyId), eq(calendarEvents.id, id)))
-    .returning({ id: calendarEvents.id });
-  if (!updated) throw new NotFoundError("Appuntamento non trovato");
-  return { appointmentStatus: status };
-}
-
 function toEventData(row: CalendarEvent, tz: string): CalendarEventData {
-  const status = (row.customMetadata as { appointmentStatus?: unknown } | null)?.appointmentStatus;
   return {
     id: row.id,
-    appointmentStatus: isAppointmentStatus(status) ? status : "pending",
     title: row.title,
     date: dateInZone(row.startAt, tz),
     time: row.allDay ? ALL_DAY_LABEL : timeInZone(row.startAt, tz),

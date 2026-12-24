@@ -9,7 +9,7 @@ import { addDays, toISODate } from "@/app/lib/calendar-dates";
 import { formatEuro } from "@/app/lib/amount";
 
 const today = toISODate(new Date());
-const user = { id:"demo", firstName:"Toni", lastName:"Tomasello", email:"toni@example.test" };
+const user = { id:"demo", firstName:"Anna", lastName:"Riva", email:"demo@example.test" };
 const company = { name:"Studio Dental · Demo", role:"owner", sector:"dentale", id:"1", templateVersion:1 };
 const terms = { ...DEFAULT_TERMS, clientPlural:"Pazienti", clientSingular:"Paziente",
   clientsSubtitle:"Anagrafica e schede dei pazienti", chatSubtitle:"Conversazioni e risposte suggerite da SegretarIA",
@@ -37,7 +37,6 @@ for(let d=-14; d<=14; d++) {
     end.setMinutes(end.getMinutes()+45);
     const ai = index%3===0;
     events.push({ id:date+"-"+i,date,time,endTime:end.toTimeString().slice(0,5),
-      appointmentStatus:["confirmed","pending","paid","confirmed"][i%4],
       title:names[index],description:type.label+" · Sala "+(1+index%2),color:type.color,
       appointmentTypeId:type.id,isAiGenerated:ai,source:ai?"AI Secretary":"Manual" });
   });
@@ -51,7 +50,7 @@ const categories = [{id:"1",name:"Materiali di consumo",parentId:null}];
 const itemType = {id:"1",key:"materiale",label:"Materiale",position:0,archivedAt:null,consumable:true,lotLabel:null};
 const stock = ["Guanti in nitrile","Mascherine","Bicchieri monouso","Kit igiene"].map((name,i) => ({
   id:String(i+1),sku:"MAT-00"+(i+1),itemTypeId:"1",itemType,categoryId:"1",name,unit:"scatole",stock:3+5*i,
-  reorderLevel:5,reorderQty:10,belowReorder:i===0,attributes:{},lots:[{quantity:3+5*i,lot:null,expiryDate:null}],movements:[],archivedAt:null,
+  reorderLevel:5,reorderQty:10,belowReorder:i===0,attributes:{},lots:[],movements:[],archivedAt:null,
   conversionFactor:1,issueUnit:null,vatRate:null,purchasePrice:null,salePrice:null,note:null,nextExpiryDate:null,
 }));
 const resources = {
@@ -95,28 +94,14 @@ function route(input, init={}) {
     Object.assign(chat,{snippet:message.text,time:"Ora"});
     return message;
   }
-  const key = Object.hasOwn(resources, path) ? path : Object.keys(resources).find(k=>path.startsWith(k+"/"));
+  const key = Object.keys(resources).find(k=>path===k || path.startsWith(k+"/"));
   if (!key) return offline();
   const data = resources[key];
   const [,recordId,child] = path.slice(key.length).split("/");
-  if (key === "/inventory/items" && child === "movements" && method === "POST") {
-    const item = stock.find(row => row.id === recordId);
-    if (!item || item.archivedAt) throw new Error("Articolo non disponibile");
-    const outgoing = body.movementType === "scarico" || (body.movementType === "rettifica" && body.direction === "out");
-    const quantity = (outgoing ? -1 : 1) * body.quantity;
-    if (item.stock + quantity < 0) throw new Error("Giacenza insufficiente per lo scarico.");
-    const movement = {...body,id,quantity,createdAt:new Date().toISOString()};
-    item.stock += quantity;
-    item.belowReorder = item.stock < item.reorderLevel;
-    item.lots = item.stock ? [{quantity:item.stock,lot:null,expiryDate:null}] : [];
-    item.movements.unshift(movement);
-    return movement;
-  }
   if (child) return offline();
   if (method==="GET" && !recordId) {
     if (key==="/calendar/events") return events.filter(e=>e.date>=query.get("from") && e.date<query.get("to"));
     if (key==="/inventory/items") return stock.filter(item=>
-      (!item.archivedAt || query.has("includeArchived")) &&
       (!query.has("belowReorder") || item.belowReorder) && (!query.has("expiringWithinDays") || item.nextExpiryDate)
       && (!query.has("categoryId") || query.get("categoryId")===item.categoryId)
       && (!query.has("itemTypeId") || query.get("itemTypeId")===item.itemTypeId)
@@ -139,10 +124,6 @@ function route(input, init={}) {
   const index = data.findIndex(row => row.id===recordId);
   if(index<0) throw new Error("Elemento non trovato");
   if(method==="DELETE") {data.splice(index,1); return null;}
-  if (key === "/inventory/items" && method === "PATCH") {
-    if ("archived" in body) body.archivedAt = body.archived ? new Date().toISOString() : null;
-    if ("reorderLevel" in body) body.belowReorder = data[index].stock < body.reorderLevel;
-  }
   return Object.assign(data[index],body);
 }
 

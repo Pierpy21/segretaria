@@ -1,7 +1,5 @@
 "use client";
 
-import { BrandWordmark } from "@/app/components/brand/brand-wordmark";
-
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -43,8 +41,7 @@ function acceptErrorMessage(err: unknown): string {
 /** Contenitore centrato coerente con login e onboarding */
 function Card({ children }: { children: ReactNode }) {
   return (
-    <main className="min-h-dvh flex flex-col gap-6 items-center justify-center bg-background p-4">
-      <BrandWordmark />
+    <main className="min-h-screen flex items-center justify-center bg-background p-4">
       <div className="w-full max-w-sm bg-surface rounded-2xl border border-line p-6 shadow-sm">{children}</div>
     </main>
   );

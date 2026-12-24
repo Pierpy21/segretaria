@@ -1,10 +1,8 @@
 "use client";
 
-import { usePractice } from "../layout/practice";
-
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Boxes, Plus, Search } from "lucide-react";
 import { useApiData } from "@/app/hooks/use-api-data";
 import { useMe } from "@/app/hooks/use-me";
@@ -63,18 +61,15 @@ function isoDateIn(days: number): string {
 
 /** Elenco articoli con giacenza, filtri e creazione (inventory:write). */
 export default function InventoryPage() {
-  const practice = usePractice();
   const terms = useTerms();
   const router = useRouter();
   const { data: me, loading: meLoading } = useMe();
   const canRead = can(me?.permissions, "inventory:read");
   const canWrite = can(me?.permissions, "inventory:write");
 
-  const [more, setMore] = useState(false);
   const [filters, setFilters] = useState<ListFilters>(EMPTY_FILTERS);
   const [searchText, setSearchText] = useState("");
-  const params = useSearchParams();
-  const [showForm, setShowForm] = useState(params.has("nuovo"));
+  const [showForm, setShowForm] = useState(false);
 
   // La ricerca parte dopo una breve pausa di digitazione, per non interrogare l'API a ogni tasto
   useEffect(() => {
@@ -120,7 +115,7 @@ export default function InventoryPage() {
           <button
             type="button"
             onClick={() => setShowForm(true)}
-            className="flex min-h-11 items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-accent-ink bg-accent hover:bg-accent-hover shadow-sm transition-colors"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-accent-ink bg-accent hover:bg-accent-hover shadow-sm transition-colors"
           >
             <Plus size={14} /> Nuovo {terms.itemSingular.toLowerCase()}
           </button>
@@ -142,10 +137,6 @@ export default function InventoryPage() {
               className={`${INVENTORY_INPUT} pl-8`}
             />
           </div>
-          <button className="md:hidden text-xs font-semibold py-2 underline underline-offset-4" aria-expanded={more} onClick={() => setMore(!more)}>
-            {more ? "Nascondi filtri" : "Categoria, tipo e scadenza"} {[filters.categoryId,filters.itemTypeId,filters.expiringWithinDays].some(Boolean) ? " · filtri attivi" : ""}
-          </button>
-          <div className={more ? "contents" : "hidden md:contents"}>
           <div>
             <label htmlFor="inv-filter-category" className="block text-xs font-bold text-ink mb-1">Categoria</label>
             <select id="inv-filter-category" value={filters.categoryId} onChange={e => patch({ categoryId: e.target.value })} className={INVENTORY_INPUT}>
@@ -178,7 +169,6 @@ export default function InventoryPage() {
               ))}
             </select>
           </div>
-          </div>
         </div>
 
         <div className="px-4 py-3 border-b border-line flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-ink">
@@ -186,7 +176,7 @@ export default function InventoryPage() {
             <input
               type="checkbox"
               checked={filters.belowReorder}
-              onChange={e => { patch({ belowReorder: e.target.checked }); practice(e.target.checked ? 1 : 2); }}
+              onChange={e => patch({ belowReorder: e.target.checked })}
               className="w-4 h-4 rounded border-line-strong accent-accent"
             />
             Solo sotto scorta
@@ -200,7 +190,6 @@ export default function InventoryPage() {
             />
             Mostra archiviati
           </label>
-          {Object.values(filters).some(Boolean) && <button className="font-bold underline py-1" onClick={() => {setSearchText("");setFilters(EMPTY_FILTERS);}}>Azzera filtri</button>}
         </div>
 
         {/* ── Elenco ── */}
@@ -219,7 +208,7 @@ export default function InventoryPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="inventory-list mobile-list w-full text-xs text-left">
+            <table className="w-full text-xs text-left">
               <thead className="bg-surface-muted border-b border-line text-ink font-bold">
                 <tr>
                   <th className="px-5 py-3">Codice</th>
@@ -235,7 +224,7 @@ export default function InventoryPage() {
                   <tr key={item.id} className="hover:bg-accent/5 transition-colors">
                     <td className="px-5 py-3.5 font-semibold text-ink whitespace-nowrap">{item.sku}</td>
                     <td className="px-5 py-3.5">
-                      <Link href={`/magazzino/${encodeURIComponent(item.id)}`} className="font-bold text-ink text-sm hover:underline max-md:after:absolute max-md:after:inset-0">
+                      <Link href={`/magazzino/${encodeURIComponent(item.id)}`} className="font-bold text-ink text-sm hover:text-accent-text">
                         {item.name}
                       </Link>
                       {item.archivedAt && <span className="ml-2 text-[10px] font-semibold text-ink-muted">archiviato</span>}
@@ -270,7 +259,7 @@ export default function InventoryPage() {
         )}
       </div>
 
-      {canWrite && showForm && (
+      {showForm && (
         <InventoryItemFormModal
           onClose={() => setShowForm(false)}
           onSaved={item => router.push(`/magazzino/${encodeURIComponent(item.id)}`)}

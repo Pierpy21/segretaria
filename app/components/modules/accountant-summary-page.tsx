@@ -1,10 +1,7 @@
 "use client";
 
-import { usePractice } from "../layout/practice";
-
 import { CheckCircle2, Clock3, FileText, Wallet } from "lucide-react";
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import KpiCards from "@/app/components/kpi-cards";
 import QuotesTable from "@/app/components/quotas-table";
 import { Skeleton, ErrorState } from "@/app/components/ui/async-state";
 import { quoteStatusMap } from "@/app/constants/quotes";
@@ -17,9 +14,6 @@ const sumOf = (list: Quote[]) => list.reduce((sum, q) => sum + (parseAmount(q.am
 
 /** Riepilogo economico per il contabile: KPI sui preventivi e ultimi preventivi. */
 export default function AccountantSummaryPage() {
-  const practice = usePractice();
-  const router = useRouter();
-  const [filter, setFilter] = useState("Totale");
   const quotesHook = useApiData<Quote[]>("/api/quotes");
   const terms = useTerms();
   const quotePlural = terms.quotePlural;
@@ -32,27 +26,51 @@ export default function AccountantSummaryPage() {
   const awaiting = quotes.filter(q => q.status === "quote_sent");
   const pendingAi = quotes.filter(q => q.status === "pending_ai");
 
-  const groups = [
-    { label: "Totale", items: quotes, Icon: Wallet },
-    { label: "Accettati", items: approved, Icon: CheckCircle2 },
-    { label: "In attesa", items: awaiting, Icon: Clock3 },
-    { label: "Bozze AI", items: pendingAi, Icon: FileText },
+  const kpis = [
+    {
+      label: `${quotePlural} accettati`,
+      value: String(approved.length),
+      sub: `${formatEuro(sumOf(approved))} accettati`,
+      up: true,
+      icon: CheckCircle2,
+      accent: "#4b2d20",
+      spark: [approved.length],
+    },
+    {
+      label: "In attesa di accettazione",
+      value: String(awaiting.length),
+      sub: `${formatEuro(sumOf(awaiting))} da incassare`,
+      up: true,
+      icon: Clock3,
+      accent: "#8c5a3c",
+      spark: [awaiting.length],
+    },
+    {
+      label: "Bozze AI da verificare",
+      value: String(pendingAi.length),
+      sub: pendingAi.length === 0 ? "Nessuna in attesa" : "Da approvare prima dell'invio",
+      up: pendingAi.length === 0,
+      icon: FileText,
+      accent: "#f59e0b",
+      spark: [pendingAi.length],
+    },
+    {
+      label: `Valore totale ${quotePlural.toLowerCase()}`,
+      value: formatEuro(sumOf(quotes)),
+      sub: `${quotes.length} ${quotePlural.toLowerCase()}`,
+      up: true,
+      icon: Wallet,
+      accent: "#e04a95",
+      spark: [quotes.length],
+    },
   ];
-  const selected = groups.find(g => g.label === filter) ?? groups[0];
 
   const statusMap = quoteStatusMap(terms);
 
   return (
     <div className="space-y-5">
-      <div role="group" aria-label={quotePlural} className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4">
-        {groups.map(({label, items, Icon}) => <button key={label} aria-pressed={filter === label}
-          onClick={() => { setFilter(label); if (label === "Accettati") practice(1); if (label === "Totale") practice(2); }}
-          className={`text-left border rounded-2xl p-4 ${filter === label ? "bg-cocoa text-brand-ink border-cocoa" : "bg-surface border-line hover:border-line-strong"}`}>
-          <span className="flex items-center gap-1.5 font-semibold text-xs"><Icon size={16} className={filter === label ? "text-blush" : "text-pink"}/>{label} · {items.length}</span>
-          <span className="block mt-2 text-xl font-bold tracking-tight">{formatEuro(sumOf(items))}</span>
-        </button>)}
-      </div>
-      <QuotesTable key={filter} data={selected.items} statusMap={statusMap} onView={q => router.push(`/contabile/preventivi?id=${encodeURIComponent(q.id)}`)} />
+      <KpiCards data={kpis} />
+      <QuotesTable data={quotes.slice(0, 10)} statusMap={statusMap} />
     </div>
   );
 }

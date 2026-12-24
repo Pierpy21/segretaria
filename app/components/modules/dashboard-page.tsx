@@ -1,18 +1,15 @@
 "use client";
 
-import { statusOf } from "@/app/lib/appointment-status";
-import { usePractice } from "../layout/practice";
-
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, FileText, ListChecks, MessageCircle, Plus, Sparkles } from "lucide-react";
-
+import { ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, FileText, ListChecks, MessageCircle, Plus, Sparkles } from "lucide-react";
+import { SummaryArt, type SummaryKind } from "@/app/components/dashboard/summary-art";
 import { Skeleton, ErrorState } from "@/app/components/ui/async-state";
 import { DAYS_OF_WEEK } from "@/app/constants/calendar";
 import { useApiData } from "@/app/hooks/use-api-data";
 import { useMe } from "@/app/hooks/use-me";
 import { useTerms } from "@/app/hooks/use-terms";
-import RemindersCard from "./reminders-card";
+import { apiFetch } from "@/app/lib/api-client";
 import { addDays, buildWeek, formatLongDate, getVisibleRange, toISODate } from "@/app/lib/calendar-dates";
 import { formatEuro, parseAmount } from "@/app/lib/amount";
 import { can } from "@/lib/auth/permissions";
@@ -43,32 +40,55 @@ function SectionTitle({icon, title, action, href}: {icon: ReactNode; title: stri
   </div>;
 }
 
-const icons = { agenda: CalendarDays, chat: MessageCircle, tasks: ListChecks, quotes: FileText };
-
 function Metric({kind, title, href, value, caption}: {
-  kind: keyof typeof icons; title: string; href: string; value: number | null; caption: string;
+  kind: SummaryKind; title: string; href: string; value: number | null; caption: string;
 }) {
-  const Icon = icons[kind];
-  return <Link href={href} className="summary-metric min-w-0 px-3 min-[450px]:px-5 py-4 sm:py-5 hover:bg-white/5">
-    <div className="flex items-center gap-1.5 text-[13px] min-[450px]:text-[15px] font-semibold">
-      <Icon size={16} className="metric-icon text-blush shrink-0"/>
-      <span className="truncate">{title}</span>
-      <ArrowUpRight size={15} className="ml-auto opacity-70 hidden sm:block"/>
+  return <Link href={href} className="summary-metric group flex items-center justify-between gap-1 px-3 py-4 sm:px-6 sm:py-6 hover:bg-white/5">
+    <div>
+      <span className="flex items-center gap-1 text-[30px] sm:text-[44px] leading-none tracking-[-.05em] font-bold">
+        {value ?? "–"}<ArrowUpRight size={15} className="self-start mt-1 text-blush"/>
+      </span>
+      <span className="block text-[12px] sm:text-[15px] lg:text-[13px] xl:text-[15px] font-semibold mt-2">{title}</span>
+      <span className="block text-[10px] sm:text-xs min-[900px]:text-[11px] 2xl:text-xs text-brand-ink-muted mt-0.5">{value == null ? "–" : caption}</span>
     </div>
-    <div className="summary-values">
-      <span className="text-[30px] leading-none sm:text-4xl font-bold tracking-tight tabular-nums">{value ?? "–"}</span>
-      <span className="summary-caption">{value == null ? "" : caption}</span>
-    </div>
+    <SummaryArt kind={kind}/>
   </Link>;
 }
 
+function Reminders({canWrite}: {canWrite:boolean}) {
+  const reminders = useApiData<ReminderData[]>("/api/reminders");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const list = (reminders.data ?? []).filter(r => r.status === "active").sort((a,b) => a.time.localeCompare(b.time));
+  async function complete(id: string) {
+    setBusy(true);
+    setError(false);
+    try {
+      const updated = await apiFetch<ReminderData>("/api/reminders/" + encodeURIComponent(id), {method:"PATCH", body:JSON.stringify({status:"resolved"})});
+      reminders.mutate(items => (items ?? []).map(r => r.id === id ? updated : r));
+    } catch { setError(true); }
+    finally { setBusy(false); }
+  }
+  return <section className={card}>
+    <SectionTitle icon={<Clock3 size={20}/>} title="Promemoria" action="Vedi tutti" href="/agenda#promemoria"/>
+    <div className="px-4 sm:px-6 pb-2 divide-y divide-line">
+      {error && <p role="alert" className="text-sm text-danger">Modifica non riuscita. Riprova.</p>}
+      <Content state={reminders} count={list.length}>
+        {list.slice(0,4).map(r => <div key={r.id} className="flex items-center gap-3 py-4">
+          {canWrite && <button className="group shrink-0 rounded-full border border-line-strong hover:bg-pink hover:border-pink size-5 grid place-items-center" disabled={busy} onClick={() => complete(r.id)} aria-label={`Completa ${r.text}`}><Check size={14} className="opacity-0 text-white group-hover:opacity-100"/></button>}
+          <span className="flex-1 text-[13px] font-medium">{r.text}</span>
+          <time className="font-mono text-xs text-ink-muted">{r.time}</time>
+        </div>)}
+      </Content>
+    </div>
+  </section>;
+}
+
 export default function DashboardPage() {
-  const practice = usePractice();
   const terms = useTerms();
   const { data: me, loading, error, reload } = useMe();
   const [today] = useState(() => toISODate(new Date()));
   const [date, setDate] = useState(today);
-  const [expanded, setExpanded] = useState(false);
   const week = getVisibleRange("Week", date);
   const days = buildWeek(date,today);
   const calendar = can(me?.permissions,"calendar:read");
@@ -80,8 +100,6 @@ export default function DashboardPage() {
   const events = useApiData<CalendarEventData[]>(calendar ? weekUrl(week) : null);
   const currentWeek = useApiData<CalendarEventData[]>(calendar && range.from !== week.from ? weekUrl(range) : null);
   const scheduled = range.from === week.from ? events.data : currentWeek.data;
-  const canReadReminders = can(me?.permissions,"reminders:read");
-  const reminders = useApiData<ReminderData[]>(canReadReminders ? "/api/reminders" : null);
   const messages = useApiData<ChatListItem[]>(messaging ? "/api/conversations" : null);
   const tasks = useApiData<BoardTask[]>(activity ? "/api/tasks" : null);
   const quotes = useApiData<Quote[]>(quoting ? "/api/quotes" : null);
@@ -96,36 +114,21 @@ export default function DashboardPage() {
   const total = pending.reduce((n,q) => n+(parseAmount(q.amount) ?? 0),0);
   const count = [calendar,messaging,activity,quoting].filter(Boolean).length;
   const dayLink = "/agenda?giorno=" + date;
-  const grid = "grid gap-5 xl:gap-6 " + (calendar && (messaging || canReadReminders) ? "min-[900px]:grid-cols-[minmax(0,1.42fr)_minmax(325px,1fr)]" : "");
+  const grid = "grid gap-5 xl:gap-6 " + (calendar && (messaging || can(me?.permissions,"reminders:read")) ? "min-[900px]:grid-cols-[minmax(0,1.42fr)_minmax(325px,1fr)]" : "");
   return <div className="space-y-5 xl:space-y-6">
     {count > 0 && <section aria-label="Riepilogo" className={`grid rounded-[24px] bg-cocoa text-brand-ink overflow-hidden divide-brand-ink/15 [&>*]:border-brand-ink/15 ${count === 4 ? "grid-cols-2 min-[900px]:grid-cols-4 [&>*:nth-child(even)]:border-l [&>*:nth-child(n+3)]:border-t min-[900px]:[&>*:nth-child(n+3)]:border-t-0 min-[900px]:divide-x" : "sm:grid-flow-col sm:auto-cols-fr sm:divide-x"}`}>
-      {calendar && <Metric kind="agenda" title="Appuntamenti" href={`/agenda?giorno=${today}`} value={scheduled?.filter(e => e.date === today).length ?? null} caption={`${scheduled?.length} in settimana`}/>}
-      {messaging && <Metric kind="chat" title="Messaggi" href="/chat?filtro=non-letti" value={messages.data ? unread : null} caption="da leggere"/>}
+      {calendar && <Metric kind="agenda" title="Appuntamenti" href={`/agenda?giorno=${today}`} value={scheduled?.filter(e => e.date === today).length ?? null} caption={`Oggi · ${scheduled?.length} in settimana`}/>}
+      {messaging && <Metric kind="chat" title="Messaggi" href="/chat?filtro=non-letti" value={messages.data ? unread : null} caption="Da leggere"/>}
       {activity && <Metric kind="tasks" title={terms.tasksLabel} href="/attivita" value={tasks.data ? active.length : null} caption={`${urgent.length} ad alta priorità`}/>}
       {quoting && <Metric kind="quotes" title={terms.quotePlural} href="/preventivi" value={quotes.data ? pending.length : null} caption={`${formatEuro(total)} in attesa`}/>}
     </section>}
-    {activity && tasks.data && tasks.data.length > 0 && <Link href={urgent.length || active.length ? detail("/attivita", (urgent[0] ?? active[0]).id) : "/attivita"}
-      className="flex items-center gap-3 sm:gap-4 rounded-2xl bg-surface border border-line px-4 py-3 hover:border-line-strong">
-      <span className="shrink-0 size-12 relative grid place-items-center text-xs font-bold tabular-nums">
-        <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90" aria-hidden="true">
-          <circle cx="20" cy="20" r="17" fill="none" stroke="var(--line)" strokeWidth="3"/>
-          <circle cx="20" cy="20" r="17" fill="none" stroke="var(--pink)" strokeLinecap="round" strokeWidth="3" pathLength="100" strokeDasharray={`${100*(1-active.length/tasks.data.length)} 100`}/>
-        </svg>
-        {tasks.data.length - active.length}/{tasks.data.length}
-      </span>
-      <span className="flex-1 min-w-0">
-        <span className="block text-xs font-semibold text-ink-muted">{terms.tasksLabel} completate · {urgent.length ? "Priorità alta" : active.length ? "Prossimo passo" : "Tutto fatto"}</span>
-        <span className="block mt-1 text-sm font-bold line-clamp-2">{(urgent[0] ?? active[0])?.title ?? "Apri la bacheca"}</span>
-      </span>
-      <ChevronRight className="text-pink shrink-0" size={18}/>
-    </Link>}
     <div className={grid}>
       {calendar && <section className={card}>
         <SectionTitle icon={<CalendarDays size={21}/>} title="Agenda" action="Apri agenda" href={dayLink}/>
         <div className="px-3 sm:px-6 pb-4">
           <div className="flex items-center justify-between gap-1 py-3 border-b border-line">
             <button aria-label="Settimana precedente" onClick={() => setDate(addDays(date,-7))} className="py-3 sm:px-1 rounded-lg hover:bg-ink/5"><ChevronLeft size={17}/></button>
-            {days.map((day,i) => <button key={day.date} aria-label={formatLongDate(day.date)} aria-pressed={day.date===date} onClick={() => { if (day.date !== date) practice(day.date === today ? 2 : 1); setDate(day.date); setExpanded(false); }}
+            {days.map((day,i) => <button key={day.date} aria-label={formatLongDate(day.date)} aria-pressed={day.date===date} onClick={() => setDate(day.date)}
               className={`flex-1 max-w-[64px] py-2 grid justify-items-center rounded-[14px] ${day.date === date ? "bg-pink text-white" : day.isToday ? "ring-1 ring-pink" : "hover:bg-ink/5"}`}>
               <span className="text-[11px] sm:text-xs font-medium">{DAYS_OF_WEEK[i]}</span>
               <span className="text-lg sm:text-xl font-bold leading-tight tracking-tight">{day.dateNum}</span>
@@ -133,12 +136,12 @@ export default function DashboardPage() {
             </button>)}
             <button aria-label="Settimana successiva" onClick={() => setDate(addDays(date,7))} className="py-3 sm:px-1 rounded-lg hover:bg-ink/5"><ChevronRight size={17}/></button>
           </div>
-          {date !== today && <div className="flex justify-between py-3 text-xs font-semibold"><span>{formatLongDate(date)}</span><button className="underline" onClick={() => {setDate(today); practice(2);}}>Torna a oggi</button></div>}
+          {date !== today && <div className="flex justify-between py-3 text-xs font-semibold"><span>{formatLongDate(date)}</span><button className="underline" onClick={() => setDate(today)}>Torna a oggi</button></div>}
           <div className="divide-y divide-line">
             <Content state={events} count={appointments.length}>
-              {appointments.slice(0,expanded ? undefined : 3).map(e => <Link key={e.id} href={dayLink+"&id="+encodeURIComponent(e.id)} className={row}>
+              {appointments.map(e => <Link key={e.id} href={dayLink+"&id="+encodeURIComponent(e.id)} className={row}>
                 <span className="w-14 sm:w-16 text-center shrink-0"><span className="block text-[14px] sm:text-[15px] font-bold tabular-nums">{e.time}</span><span className="block text-[12px] text-ink-muted tabular-nums">{e.endTime}</span></span>
-                <span className="w-1 h-10 rounded-full shrink-0" style={{background:statusOf(e).color}}><span className="sr-only">{statusOf(e).label}</span></span>
+                <span className="w-1 h-10 rounded-full shrink-0" style={{background:e.color}}/>
                 <span className="flex-1 min-w-0">
                   <span className="block text-[14px] sm:text-[15px] font-semibold truncate">{e.title}</span>
                   {e.description && <span className="block truncate text-[12px] sm:text-[13px] text-ink-muted mt-0.5">{e.description}</span>}
@@ -148,9 +151,6 @@ export default function DashboardPage() {
               </Link>)}
             </Content>
           </div>
-          {appointments.length > 3 && <button className="py-3 text-sm font-semibold w-full hover:underline" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-            {expanded ? "Mostra meno" : `Mostra tutti gli appuntamenti (${appointments.length})`}
-          </button>}
           {can(me?.permissions,"calendar:write") && <Link className="flex items-center justify-center gap-2 text-sm font-semibold py-3 border border-dashed border-line-strong hover:bg-ink/5 rounded-xl mt-3" href={dayLink+"&nuovo=1"}><Plus size={16}/>Nuovo appuntamento</Link>}
         </div>
       </section>}
@@ -172,7 +172,7 @@ export default function DashboardPage() {
             </Content>
           </div>
         </section>}
-        {canReadReminders && <RemindersCard state={reminders} compact canWrite={can(me?.permissions,"reminders:write")}/>}
+        {can(me?.permissions,"reminders:read") && <Reminders canWrite={can(me?.permissions,"reminders:write")}/>}
       </div>
     </div>
     <div className={`grid gap-5 xl:gap-6 ${activity && quoting ? "min-[900px]:grid-cols-2" : ""}`}>

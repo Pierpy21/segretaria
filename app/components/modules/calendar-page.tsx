@@ -1,14 +1,9 @@
 "use client";
 
-import { appointmentStates, statusOf, isAppointmentStatus, type AppointmentStatus } from "@/app/lib/appointment-status";
-import { usePractice } from "../layout/practice";
-
 import { revealDetail } from "@/app/lib/reveal-detail";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { can } from "@/lib/auth/permissions";
-import { useMe } from "@/app/hooks/use-me";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Calendar,
   Plus,
@@ -17,12 +12,13 @@ import {
   CheckCircle2,
   XCircle,
   RefreshCw,
+  Archive,
   ChevronLeft,
   ChevronRight,
   Trash2,
   LoaderCircle,
 } from "lucide-react";
-import { DAYS_OF_WEEK, SOURCE_META } from "@/app/constants/calendar";
+import { DAYS_OF_WEEK, PRIORITY_COLOR, SOURCE_META } from "@/app/constants/calendar";
 import {
   ALL_DAY_LABEL,
   addDays,
@@ -40,17 +36,17 @@ import {
 import { apiFetch } from "@/app/lib/api-client";
 import { useApiData } from "@/app/hooks/use-api-data";
 import { refreshBadges } from "@/app/hooks/use-sidebar-badges";
-import RemindersCard from "./reminders-card";
-import { Skeleton, ErrorState } from "@/app/components/ui/async-state";
+import { Skeleton, SkeletonRows, ErrorState } from "@/app/components/ui/async-state";
 import AssetSelect from "@/app/components/modules/asset-select";
 import { useTerms } from "@/app/hooks/use-terms";
-import type { ViewMode, CalendarEventData, ReminderData, EventSource } from "@/app/types/calendar";
+import type { ViewMode, CalendarEventData, ReminderData, ReminderPriority, ReminderStatus, EventSource } from "@/app/types/calendar";
 import type { SyncProvider, ProviderStatus, SyncStatusResponse } from "@/app/types/calendar-sync";
 import type { AppointmentType } from "@/app/types/settings";
 import type {
   CreateCalendarEventInput,
   AppleConnectInput,
   SyncResult,
+  UpdateReminderInput,
 } from "@/app/types/api";
 
 const PROVIDER_LABEL: Record<SyncProvider, string> = {
@@ -104,29 +100,13 @@ function emptyForm(date: string): EventForm {
 
 // ─── Component ──────────────────────────────────────────────────────────────
 
-const mobileQuery = "(max-width: 767px)";
-function subscribeViewport(change: () => void) {
-  const match = window.matchMedia(mobileQuery);
-  match.addEventListener("change", change);
-  return () => match.removeEventListener("change", change);
-}
-
 export default function CalendarPage() {
-  const practice = usePractice();
   const params = useSearchParams();
   const router = useRouter();
   const terms = useTerms();
   const day = params.get("giorno") ?? "";
   const validDay = /^\d{4}-\d{2}-\d{2}$/.test(day) && toISODate(parseISODate(day)) === day;
-  const { data: me } = useMe();
-  const canReadReminders = can(me?.permissions,"reminders:read");
-  const canCheck = can(me?.permissions, "reminders:write");
-  const canCreate = can(me?.permissions,"calendar:write");
-  const mobile = useSyncExternalStore(subscribeViewport, () => window.matchMedia(mobileQuery).matches, () => false);
-  const [chosenView, setView] = useState<ViewMode | null>(validDay ? "Day" : null);
-  const view = chosenView ?? (mobile ? "Day" : "Month");
-  const [statusFilter, setStatusFilter] = useState<AppointmentStatus | null>(null);
-  const [saved, setSaved] = useState<CalendarEventData | null>(null);
+  const [view, setView] = useState<ViewMode>(validDay ? "Day" : "Month");
   const [selectedDate, setSelectedDate] = useState(() => validDay ? day : toISODate(new Date()));
   const [selectedEventId, setSelectedEventId] = useState<string | null>(params.get("id"));
   const [showAddModal, setShowAddModal] = useState(params.has("nuovo"));
@@ -150,24 +130,15 @@ export default function CalendarPage() {
 
   const statusHook = useApiData<SyncStatusResponse>("/api/calendar/status");
   const eventsHook = useApiData<CalendarEventData[]>(`/api/calendar/events?from=${from}&to=${to}`);
-  const remindersHook = useApiData<ReminderData[]>(canReadReminders ? "/api/reminders" : null);
+  const remindersHook = useApiData<ReminderData[]>("/api/reminders");
   const typesHook = useApiData<AppointmentType[]>("/api/appointment-types");
 
   const { reload: reloadStatus, mutate: mutateStatus } = statusHook;
   const { reload: reloadEvents, mutate: mutateEvents } = eventsHook;
+  const { mutate: mutateReminders } = remindersHook;
 
   const appointmentTypes = typesHook.data ?? [];
-  const allEvents = eventsHook.data ?? [];
-  const events = statusFilter
-    ? allEvents.filter(event => (event.appointmentStatus ?? "pending") === statusFilter)
-    : allEvents;
-
-  function filterBy(status: AppointmentStatus | null) {
-    practice(status ? 1 : 2);
-    setStatusFilter(status);
-    setSelectedEventId(null);
-  }
-
+  const events = eventsHook.data ?? [];
   const reminders = remindersHook.data ?? [];
   const selectedEvent = events.find(e => e.id === selectedEventId) ?? null;
 
@@ -222,6 +193,11 @@ export default function CalendarPage() {
     view === "Month" ? formatMonthLabel(selectedDate) : view === "Week" ? formatWeekLabel(selectedDate) : formatLongDate(selectedDate);
 
   const todayISO = toISODate(new Date());
+  const isTodayVisible = from <= todayISO && todayISO < to;
+
+  function goToToday() {
+    if (!isTodayVisible) setSelectedDate(todayISO);
+  }
 
   function shiftDate(dir: -1 | 1) {
     setSelectedDate(prev => (view === "Month" ? addMonths(prev, dir) : addDays(prev, view === "Week" ? 7 * dir : dir)));
@@ -381,15 +357,7 @@ export default function CalendarPage() {
       });
       mutateEvents(prev => [...(prev ?? []).filter(e => e.id !== created.id), created]);
       refreshBadges();
-      setShowAddModal(false);
-      if (params.has("nuovo")) {
-        router.replace("/agenda?giorno=" + created.date + "&id=" + encodeURIComponent(created.id));
-      } else {
-        setSelectedEventId(null);
-        setSelectedDate(created.date);
-        setView("Day");
-        setSaved(created);
-      }
+      closeAddModal();
     } catch (err) {
       setFormError(errorMessage(err));
     } finally {
@@ -397,7 +365,28 @@ export default function CalendarPage() {
     }
   }
 
+  // ── Promemoria (optimistic + rollback) ──
+
+  async function updateReminder(r: ReminderData, status: ReminderStatus) {
+    const body: UpdateReminderInput = { status };
+    mutateReminders(list => (list ?? []).map(x => (x.id === r.id ? { ...x, status } : x)));
+    try {
+      const updated = await apiFetch<ReminderData>(`/api/reminders/${encodeURIComponent(r.id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      });
+      mutateReminders(list => (list ?? []).map(x => (x.id === r.id ? updated : x)));
+    } catch (err) {
+      mutateReminders(list => (list ?? []).map(x => (x.id === r.id ? { ...x, status: r.status } : x)));
+      setActionError(errorMessage(err));
+    }
+  }
+
   const activeReminders = reminders.filter(r => r.status === "active");
+  const resolvedReminders = reminders.filter(r => r.status === "resolved");
+  const priorityGroups: { priority: ReminderPriority; items: ReminderData[] }[] = (
+    ["high", "medium", "low"] as ReminderPriority[]
+  ).map(priority => ({ priority, items: activeReminders.filter(r => r.priority === priority) }));
 
   const bannerMessages: string[] = [
     ...(actionError ? [actionError] : []),
@@ -422,66 +411,63 @@ export default function CalendarPage() {
           </div>
         )}
 
-        {saved && <div role="status" className="flex items-center gap-3 bg-surface border border-line rounded-xl p-3 text-xs">
-          <span className="flex-1">Appuntamento salvato · {formatLongDate(saved.date)} · {saved.time}</span>
-          <button aria-label="Chiudi conferma" onClick={() => setSaved(null)} className="p-2"><X size={15}/></button>
-        </div>}
         {/* Calendar card */}
         <div className="bg-surface rounded-2xl overflow-hidden flex flex-col border border-line">
-          <div className="border-b border-line p-3 sm:p-4 space-y-3">
-            <div className="flex items-center gap-2 justify-between">
-              <button aria-label="Precedente" className="size-11 grid place-items-center border border-line rounded-xl shrink-0 hover:bg-surface-muted" onClick={() => shiftDate(-1)}><ChevronLeft size={18}/></button>
-              <h2 aria-live="polite" className="text-center text-lg sm:text-xl font-bold leading-tight text-balance">
-                {view === "Day" ? <>
-                  <span className="text-[22px] sm:text-2xl">{headerLabel.split(" ")[0]}</span>{" "}
-                  <span className="block min-[500px]:inline text-[14px] min-[500px]:text-lg font-semibold whitespace-nowrap">{headerLabel.slice(headerLabel.indexOf(" ") + 1)}</span>
-                </> : headerLabel}
-              </h2>
-              <button aria-label="Successivo" className="size-11 grid place-items-center border border-line rounded-xl shrink-0 hover:bg-surface-muted" onClick={() => shiftDate(1)}><ChevronRight size={18}/></button>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3 sm:py-4 border-b border-line">
+            <div>
+              <h2 className="text-sm font-semibold text-ink">Calendario</h2>
+              <p className="text-xs text-ink-muted">
+                Orari dello studio
+                {(eventsHook.loading || syncing) && <span className="ml-2 text-[10px] text-ink-muted">Aggiornamento…</span>}
+              </p>
             </div>
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex flex-1 max-xl:basis-full xl:max-w-sm gap-1 bg-surface-muted border border-line rounded-xl p-1">
-                {([["Day", "Giorno"], ["Week", "Settimana"], ["Month", "Mese"]] as const).map(([v, label]) => (
-                  <button key={v} aria-pressed={view === v}
-                    onClick={() => setView(v)}
-                    className={`flex-1 min-h-10 px-2 rounded-lg text-xs font-semibold ${view === v ? "bg-accent text-white" : "text-ink-muted hover:bg-line"}`}>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => shiftDate(-1)}
+                  className="p-1.5 rounded-lg border border-line text-ink-muted hover:bg-surface-muted transition-colors"
+                  title="Precedente"
+                  aria-label="Precedente"
+                >
+                  <ChevronLeft size={14} />
+                </button>
+                <button
+                  onClick={goToToday}
+                  title="Torna a oggi"
+                  aria-label="Torna a oggi"
+                  className={`min-w-[10rem] sm:min-w-[15rem] whitespace-nowrap text-center px-2 py-1 rounded-lg text-sm font-semibold text-ink transition-colors
+                    ${isTodayVisible ? "cursor-default" : "cursor-pointer hover:bg-surface-muted"}`}
+                >
+                  {headerLabel}
+                </button>
+                <button
+                  onClick={() => shiftDate(1)}
+                  className="p-1.5 rounded-lg border border-line text-ink-muted hover:bg-surface-muted transition-colors"
+                  title="Successivo"
+                  aria-label="Successivo"
+                >
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+              <div className="flex gap-1 bg-surface-muted border border-line rounded-lg p-1">
+                {([["Month", "Mese"], ["Week", "Settimana"], ["Day", "Giorno"]] as const).map(([v, label]) => (
+                  <button
+                    key={v}
+                    onClick={() => setView(v as ViewMode)}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors
+                      ${view === v ? "bg-accent text-accent-ink" : "text-ink-muted hover:bg-line"}`}
+                  >
                     {label}
                   </button>
                 ))}
               </div>
-              <button className="px-1 sm:px-3 min-h-11 text-xs font-bold rounded-xl hover:bg-surface-muted" onClick={() => {setSelectedDate(todayISO); setView("Day");}}>Oggi</button>
-              {canReadReminders && <button className="xl:hidden text-xs font-semibold min-h-11 px-1" onClick={() => document.getElementById("promemoria")?.focus()}>
-                Promemoria · {activeReminders.length}
-              </button>}
-              {canCreate && <button aria-label="Nuovo appuntamento" onClick={openAddModal} className="flex items-center justify-center gap-1 min-h-11 px-2 sm:px-3 rounded-xl text-xs bg-accent text-white">
-                <Plus size={16}/> <span>Nuovo<span className="hidden min-[470px]:inline"> appuntamento</span></span>
-              </button>}
+              <button
+                onClick={openAddModal}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-accent-ink bg-accent hover:bg-accent-hover transition-colors"
+              >
+                <Plus size={13} /> Nuovo appuntamento
+              </button>
             </div>
-            <div role="group" aria-label="Filtra appuntamenti per stato"
-              className="flex flex-wrap justify-center gap-0.5 sm:gap-2 -my-1 text-[11px] min-[380px]:text-xs font-semibold">
-              {(Object.keys(appointmentStates) as AppointmentStatus[]).map(key => {
-                const state = appointmentStates[key];
-                const active = statusFilter === key;
-                return (
-                  <button key={key} type="button" aria-pressed={active}
-                    onClick={() => filterBy(active ? null : key)}
-                    className="flex min-h-10 items-center justify-center gap-1 sm:gap-2 px-1 min-[365px]:px-2 sm:px-3 rounded-xl hover:bg-surface-muted aria-pressed:bg-white aria-pressed:shadow-sm"
-                    style={active ? { boxShadow: `inset 0 0 0 2px ${state.color}` } : undefined}>
-                    {active ? <CheckCircle2 size={12} color={state.color} aria-hidden="true"/> :
-                      <span className="size-2.5 rounded-full" style={{ backgroundColor: state.color }}/>}
-                    {state.label}
-                  </button>
-                );
-              })}
-            </div>
-            {statusFilter && eventsHook.data && !eventsHook.error && (
-              <div className="flex items-center justify-center flex-wrap gap-x-3 text-xs -mt-1">
-                <span role="status">{events.length === 0 ? "Nessun risultato" :
-                  events.length === 1 ? "1 appuntamento" : events.length + " appuntamenti"}</span>
-                <button onClick={() => filterBy(null)} className="font-semibold underline underline-offset-2 min-h-10 px-1">Mostra tutti</button>
-              </div>
-            )}
-            {(eventsHook.loading || syncing) && <span role="status" className="text-xs text-ink-muted">Aggiornamento…</span>}
           </div>
 
           {eventsHook.loading ? (
@@ -506,7 +492,6 @@ export default function CalendarPage() {
                       return (
                         <button
                           key={cell.date}
-                          aria-label={`${formatLongDate(cell.date)}, ${cellEvents.length} appuntamenti`}
                           onClick={() => cell.inMonth && openDay(cell.date)}
                           disabled={!cell.inMonth}
                           className={`min-w-0 min-h-16 sm:min-h-[92px] p-0.5 sm:p-1.5 flex flex-col gap-1 border-b border-r border-line text-left
@@ -525,9 +510,9 @@ export default function CalendarPage() {
                                 key={ev.id}
                                 onClick={e => { e.stopPropagation(); setSelectedEventId(ev.id); }}
                                 className="text-[11px] leading-tight px-1 py-1 bg-white rounded border-l-[3px] truncate font-semibold"
-                                style={{ borderColor: statusOf(ev).color }}
+                                style={{ borderColor: ev.color }}
                               >
-                                <span className="sr-only">{statusOf(ev).label} </span>{ev.time} {ev.title}
+                                {ev.time} {ev.title}
                               </span>
                             ))}
                             {cellEvents.length > 2 && (
@@ -543,37 +528,34 @@ export default function CalendarPage() {
 
               {/* Week view */}
               {view === "Week" && (
-                <div className="grid md:grid-cols-7">
+                <div className="grid grid-cols-7 overflow-x-auto">
                   {weekCells.map((cell, i) => (
-                    <div key={cell.date} className="min-w-0 p-3 md:p-1.5 grid grid-cols-[48px_minmax(0,1fr)] md:flex md:flex-col gap-1.5 border-b md:border-r border-line last:border-r-0 md:min-h-[220px]">
+                    <div key={cell.date} className="min-w-0 p-0.5 sm:p-1.5 flex flex-col gap-1.5 border-r border-line last:border-r-0 min-h-[220px]">
                       <div className="text-center mb-1">
                         <p className={`text-[10px] font-bold uppercase tracking-wider ${cell.isToday ? "text-accent-text" : "text-ink-muted"}`}>
                           {DAYS_OF_WEEK[i]}
                         </p>
                         <button
                           onClick={() => openDay(cell.date)}
-                          className={`text-sm font-bold mt-0.5 size-10 rounded-full flex items-center justify-center mx-auto
+                          className={`text-sm font-bold mt-0.5 w-7 h-7 rounded-full flex items-center justify-center mx-auto
                             ${cell.isToday ? "bg-accent text-accent-ink" : "bg-transparent text-ink hover:bg-surface-muted"}`}
                         >
                           {cell.dateNum}
                         </button>
                       </div>
-                      <div className="space-y-1.5 min-w-0">
-                      {!eventsFor(cell.date).length && <button className="md:hidden w-full py-4 text-left text-xs text-ink-muted" onClick={() => openDay(cell.date)}>{statusFilter ? "Nessun risultato" : "Nessun appuntamento"}</button>}
                       {eventsFor(cell.date).map(ev => (
                         <EventChip key={ev.id} event={ev} onClick={() => setSelectedEventId(ev.id)} />
                       ))}
-                      </div>
                     </div>
                   ))}
                 </div>
               )}
 
               {/* Day view */}
-              {view === "Day" && (!statusFilter || events.length > 0) && (
+              {view === "Day" && (
                 <div className="p-5 space-y-2.5">
-
-                  {!statusFilter && eventsFor(selectedDate).length === 0 && (
+                  <p className="text-xs font-semibold text-ink-muted mb-2">{formatLongDate(selectedDate)}</p>
+                  {eventsFor(selectedDate).length === 0 && (
                     <p className="text-xs text-ink-muted italic">Nessun evento in agenda per questo giorno.</p>
                   )}
                   {eventsFor(selectedDate).map(ev => (
@@ -590,9 +572,8 @@ export default function CalendarPage() {
         {/* Selected event detail */}
         {selectedEvent && (
           <div key={selectedEvent.id} ref={revealDetail} className="bg-surface rounded-2xl border border-line p-4 flex items-start gap-3">
-            <span className="w-2.5 h-2.5 rounded-full mt-1 flex-shrink-0" style={{ backgroundColor: statusOf(selectedEvent).color }} />
-            <EventDetail event={selectedEvent} onStatus={appointmentStatus => mutateEvents(prev =>
-              prev?.map(e => e.id === selectedEvent.id ? { ...e, appointmentStatus } : e) ?? null)} deleting={deleting} onDelete={canCreate ? () => deleteEvent(selectedEvent) : undefined} />
+            <span className="w-2.5 h-2.5 rounded-full mt-1 flex-shrink-0" style={{ backgroundColor: selectedEvent.color }} />
+            <EventDetail event={selectedEvent} deleting={deleting} onDelete={() => deleteEvent(selectedEvent)} />
             <button
               onClick={() => setSelectedEventId(null)}
               className="p-1 rounded-lg text-ink-muted hover:bg-surface-muted flex-shrink-0"
@@ -605,7 +586,7 @@ export default function CalendarPage() {
       </div>
 
       {/* ── Sidebar column ── */}
-      <div className="flex flex-col gap-4 min-w-0">
+      <div className="space-y-4">
         {/* Sync status */}
         <div className="bg-surface rounded-2xl border border-line p-4">
           <div className="flex items-center justify-between mb-3">
@@ -637,13 +618,82 @@ export default function CalendarPage() {
           {statusHook.error && <p className="mt-2 text-[10px] text-red-800">{statusHook.error}</p>}
         </div>
 
-        {canReadReminders && <RemindersCard state={remindersHook} canWrite={canCheck}/>}
+        {/* Reminders */}
+        <div id="promemoria" className="bg-surface rounded-2xl border border-line p-4">
+          <p className="text-xs font-bold text-ink mb-3">Promemoria</p>
+
+          {remindersHook.loading ? (
+            <SkeletonRows rows={3} className="h-7" />
+          ) : remindersHook.error ? (
+            <ErrorState message="Impossibile caricare i promemoria." onRetry={remindersHook.reload} />
+          ) : (
+            <>
+              <div className="space-y-3">
+                {priorityGroups.map(group => group.items.length > 0 && (
+                  <div key={group.priority}>
+                    <p className="text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: PRIORITY_COLOR[group.priority] }}>
+                      {({ high: "Alta", medium: "Media", low: "Bassa" })[group.priority]} · {group.items.length}
+                    </p>
+                    <div className="space-y-1.5">
+                      {group.items.map(r => (
+                        <div key={r.id} className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={false}
+                            onChange={() => void updateReminder(r, "resolved")}
+                            className="w-3.5 h-3.5 rounded border-line-strong flex-shrink-0 accent-accent"
+                            aria-label={`Segna come risolto: ${r.text}`}
+                          />
+                          <span className="text-xs flex-1 truncate text-ink">{r.text}</span>
+                          <span className="text-[10px] font-semibold flex-shrink-0 text-ink-muted">{r.time}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                {activeReminders.length === 0 && (
+                  <p className="text-xs text-ink-muted italic">Nessun avviso attivo.</p>
+                )}
+              </div>
+
+              {resolvedReminders.length > 0 && (
+                <div className="mt-3 pt-3 border-t border-line">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1.5">
+                    Resolved today · {resolvedReminders.length}
+                  </p>
+                  <div className="space-y-1.5">
+                    {resolvedReminders.map(r => (
+                      <div key={r.id} className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked
+                          onChange={() => void updateReminder(r, "active")}
+                          className="w-3.5 h-3.5 rounded border-line-strong flex-shrink-0 accent-accent"
+                          aria-label={`Riapri: ${r.text}`}
+                        />
+                        <span className="text-xs flex-1 truncate text-ink-muted line-through">{r.text}</span>
+                        <button
+                          onClick={() => void updateReminder(r, "archived")}
+                          className="p-1 rounded-md text-ink-muted hover:bg-surface-muted flex-shrink-0"
+                          title="Archivia"
+                          aria-label="Archivia"
+                        >
+                          <Archive size={12} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
       {/* ── Add Event modal (Nuovo appuntamento) ── */}
-      {canCreate && showAddModal && (
+      {showAddModal && (
         <div className="fixed inset-0 z-50 bg-sidebar/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div role="dialog" aria-modal="true" aria-label="Nuovo appuntamento" className="bg-surface rounded-2xl border-2 border-line-strong w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 shadow-xl">
+          <div className="bg-surface rounded-2xl border-2 border-line-strong w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 shadow-xl">
             <div className="flex items-center justify-between mb-4 pb-2 border-b border-line">
               <p className="text-base font-bold text-ink">Nuovo appuntamento</p>
               <button
@@ -707,8 +757,8 @@ export default function CalendarPage() {
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label htmlFor="event-Inizio" className="block text-xs font-bold text-ink mb-1">Inizio</label>
-                  <input id="event-Inizio"
+                  <label className="block text-xs font-bold text-ink mb-1">Inizio</label>
+                  <input
                     type="time"
                     value={form.startTime}
                     onChange={e => {
@@ -723,8 +773,8 @@ export default function CalendarPage() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="event-Fine" className="block text-xs font-bold text-ink mb-1">Fine</label>
-                  <input id="event-Fine"
+                  <label className="block text-xs font-bold text-ink mb-1">Fine</label>
+                  <input
                     type="time"
                     value={form.endTime}
                     onChange={e => setForm({ ...form, endTime: e.target.value, endEdited: true })}
@@ -884,7 +934,7 @@ function EventChip({ event, onClick, expanded }: { event: CalendarEventData; onC
     <button
       onClick={onClick}
       className={`w-full text-left rounded-lg bg-white border-l-[3px] hover:bg-surface-muted ${expanded ? "px-4 py-3" : "px-0.5 sm:px-1.5 py-2"}`}
-      style={{ borderColor: statusOf(event).color }}
+      style={{ borderColor: event.color }}
     >
       <div className="flex items-center flex-wrap gap-1">
         <p className={expanded ? "font-bold text-sm" : "font-semibold text-[10px] sm:text-[11px]"}>{event.time}{expanded && event.endTime && " – "+event.endTime}</p>
@@ -893,7 +943,6 @@ function EventChip({ event, onClick, expanded }: { event: CalendarEventData; onC
             <Bot size={11} /> AI
           </span>
         )}
-        <span className={expanded ? "ml-auto text-[11px] font-semibold text-ink-muted" : "sr-only"}>{statusOf(event).label}</span>
       </div>
       <p className={expanded ? "text-sm font-semibold mt-1" : "text-[11px] truncate mt-1"}>{event.title}</p>
       {expanded && <p className="text-xs mt-1 text-ink-muted">{event.description}</p>}
@@ -901,24 +950,7 @@ function EventChip({ event, onClick, expanded }: { event: CalendarEventData; onC
   );
 }
 
-function EventDetail({ event, deleting, onDelete, onStatus }: { onStatus: (value: keyof typeof appointmentStates) => void; event: CalendarEventData; deleting: boolean; onDelete?: () => void }) {
-  const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState("");
-  async function changeStatus(value: string) {
-    if (!isAppointmentStatus(value)) return;
-    setSaving(true);
-    setFailure("");
-    try {
-      await apiFetch("/api/calendar/events/" + encodeURIComponent(event.id), {
-        method: "PATCH", body: JSON.stringify({ appointmentStatus: value }),
-      });
-      onStatus(value);
-    } catch (err) {
-      setFailure(errorMessage(err));
-    } finally {
-      setSaving(false);
-    }
-  }
+function EventDetail({ event, deleting, onDelete }: { event: CalendarEventData; deleting: boolean; onDelete: () => void }) {
   const SourceIcon = SOURCE_META[event.source].icon;
   const timeLabel = event.endTime ? `${event.time}–${event.endTime}` : event.time;
   return (
@@ -932,26 +964,16 @@ function EventDetail({ event, deleting, onDelete, onStatus }: { onStatus: (value
         )}
       </div>
       <p className="text-xs text-ink-muted mb-1.5 flex items-center gap-1">
-        <SourceIcon size={11} /> {formatLongDate(event.date)} · {timeLabel} · {event.source === "Manual" ? "Studio" : event.source}
+        <SourceIcon size={11} /> {formatLongDate(event.date)} · {timeLabel} · {event.source}
       </p>
       <p className="text-xs text-ink-muted">{event.description}</p>
-      {onDelete ? <label className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
-        Stato appuntamento
-        <select className="rounded-xl border border-line bg-white px-3 min-h-11 text-base"
-          disabled={saving || deleting} value={event.appointmentStatus ?? "pending"}
-          onChange={e => changeStatus(e.target.value)}>
-          {Object.entries(appointmentStates).map(([key, state]) => <option key={key} value={key}>{state.label}</option>)}
-        </select>
-      </label> : <p className="mt-2 text-xs font-semibold">{statusOf(event).label}</p>}
-      {saving && <p role="status" className="text-xs">Salvataggio…</p>}
-      {failure && <p role="alert" className="text-xs text-red-800">{failure}</p>}
-      {onDelete && <button
+      <button
         onClick={onDelete}
-        disabled={deleting || saving}
+        disabled={deleting}
         className="mt-2.5 flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-red-800 border border-red-200 bg-red-50 hover:bg-red-100 transition-colors disabled:opacity-60"
       >
         <Trash2 size={11} /> {deleting ? "Eliminazione…" : "Elimina appuntamento"}
-      </button>}
+      </button>
     </div>
   );
 }
