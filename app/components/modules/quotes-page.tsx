@@ -1,5 +1,7 @@
 "use client";
 
+import { usePractice } from "../layout/practice";
+
 import { revealDetail } from "@/app/lib/reveal-detail";
 import { useSearchParams } from "next/navigation";
 
@@ -40,11 +42,13 @@ function errorMessage(err: unknown): string {
 // ─── Component ──────────────────────────────────────────────────────────────
 
 export default function QuotesPage() {
+  const practice = usePractice();
   const params = useSearchParams();
   const quotesHook = useApiData<Quote[]>("/api/quotes");
   const quotes = quotesHook.data ?? [];
   const { data: me } = useMe();
   const terms = useTerms();
+  const canWrite = can(me?.permissions, "quotes:write");
   const canSensitive = can(me?.permissions, "sensitive:read");
   const statusMap = quoteStatusMap(terms);
   const clientLabel = terms.clientSingular.toLowerCase();
@@ -144,6 +148,8 @@ export default function QuotesPage() {
       } else {
         const created = await apiFetch<Quote>("/api/quotes", { method: "POST", body: JSON.stringify(payload) });
         quotesHook.mutate(list => [created, ...(list ?? [])]);
+        setStatusFilter("all");
+        setSelectedId(created.id);
       }
       refreshBadges();
       closeModal();
@@ -166,20 +172,20 @@ export default function QuotesPage() {
   return (
     <div className={`grid grid-cols-1 ${selectedQuote ? "xl:grid-cols-[minmax(0,1fr)_340px]" : ""} gap-4 items-start`}>
       {/* ── Main column ── */}
-      <div className="space-y-4 min-w-0">
+      <div className={`space-y-4 min-w-0 ${selectedQuote ? "max-xl:hidden" : ""}`}>
         {/* Header */}
         <div className="bg-surface rounded-2xl border border-line p-5">
           <div className="flex flex-wrap gap-2 items-center justify-between mb-4">
             <div>
-              <h2 className="text-sm font-semibold text-ink">Stato dei {terms.quotePlural.toLowerCase()}</h2>
+              <h2 className="text-sm font-semibold text-ink">Stato</h2>
 
             </div>
-            <button
+            {canWrite && <button
               onClick={openCreate}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-accent-ink bg-accent hover:bg-accent-hover transition-colors"
             >
               <Plus size={13} /> Nuovo {terms.quoteSingular}
-            </button>
+            </button>}
           </div>
 
           {/* Status filters */}
@@ -187,14 +193,15 @@ export default function QuotesPage() {
             {STATUS_STATES.map(s => (
               <button
                 key={s}
-                onClick={() => setStatusFilter(s)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors
+                aria-pressed={statusFilter === s}
+                onClick={() => { setSelectedId(null); setStatusFilter(s); if (s === "quote_sent") practice(1); if (s === "all") practice(2); }}
+                className={`px-2.5 min-h-10 rounded-xl text-xs font-semibold transition-colors
                   ${statusFilter === s
                     ? "bg-accent text-accent-ink"
                     : "bg-surface-muted text-ink-muted border border-line hover:bg-line"
                   }`}
               >
-                {s === "all" ? "Tutti" : statusMap[s].label}
+                {{all: "Tutti", pending_ai: "Bozze AI", quote_sent: "Inviati", approved: "Accettati", declined: "Rifiutati"}[s]}
                 <span className="ml-1.5 font-bold">{statusCounts[s]}</span>
               </button>
             ))}
@@ -213,7 +220,7 @@ export default function QuotesPage() {
             <p className="text-sm text-ink-muted">
               {quotes.length === 0 ? `Nessun ${quoteLabel} registrato.` : `Nessun ${quoteLabel} per questo filtro.`}
             </p>
-            {quotes.length === 0 && (
+            {canWrite && quotes.length === 0 && (
               <button
                 onClick={openCreate}
                 className="mt-3 px-3 py-1.5 rounded-lg text-xs font-semibold text-accent-ink bg-accent hover:bg-accent-hover"
@@ -227,7 +234,7 @@ export default function QuotesPage() {
             data={filtered}
             statusMap={statusMap}
             onView={item => setSelectedId(item.id)}
-            onEdit={item => {
+            onEdit={!canWrite ? undefined : item => {
               const q = quotes.find(x => x.id === item.id);
               if (q) openEdit(q);
             }}
@@ -237,13 +244,14 @@ export default function QuotesPage() {
 
       {/* ── Sidebar ── */}
       {selectedQuote && (
-        <div key={selectedQuote.id} ref={revealDetail} className="quote-detail bg-surface rounded-2xl border border-line p-4 sticky top-[100px]">
-          <div className="flex items-center justify-between mb-3">
+        <div key={selectedQuote.id} ref={revealDetail} className="quote-detail bg-surface rounded-2xl border border-line p-4 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto [overflow-wrap:anywhere]">
+          <div className="sticky top-0 bg-surface flex items-center justify-between mb-3 border-b border-line pb-2">
             <p className="text-sm font-semibold text-ink">Dettaglio {terms.quoteSingular}</p>
             <button onClick={() => setSelectedId(null)} className="p-1 rounded-lg text-ink-muted hover:bg-surface-muted" aria-label="Chiudi dettaglio">
-              <X size={14} />
+              <span className="xl:hidden font-bold text-xs underline">Elenco</span><X className="hidden xl:block" size={16} />
             </button>
           </div>
+          {actionError && <div className="xl:hidden"><ErrorState message={actionError}/></div>}
 
           <div className="space-y-3">
             <div>
@@ -282,7 +290,7 @@ export default function QuotesPage() {
               </div>
             )}
 
-            {selectedQuote.isAiGenerated && selectedQuote.status === "pending_ai" && (
+            {canWrite && selectedQuote.isAiGenerated && selectedQuote.status === "pending_ai" && (
               <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200">
                 <p className="text-[10px] font-bold text-emerald-800 mb-2">Bozza generata dall&apos;AI</p>
                 <p className="text-xs text-emerald-800 leading-snug mb-3">
@@ -299,7 +307,7 @@ export default function QuotesPage() {
                     onClick={() => void updateStatus(selectedQuote, "quote_sent")}
                     className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-white bg-accent hover:bg-accent-hover"
                   >
-                    <Check size={12} /> Approva & Invia
+                    <Check size={12} /> Approva e invia
                   </button>
                 </div>
               </div>
@@ -318,7 +326,7 @@ export default function QuotesPage() {
               </div>
             )}
 
-            <div className="flex gap-2 pt-3 border-t border-line">
+            {canWrite && <div className="flex gap-2 pt-3 border-t border-line">
               <button
                 onClick={() => openEdit(selectedQuote)}
                 className="flex-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-ink bg-surface border border-line hover:bg-surface-muted"
@@ -331,15 +339,15 @@ export default function QuotesPage() {
               >
                 <Trash2 size={12} /> Elimina
               </button>
-            </div>
+            </div>}
           </div>
         </div>
       )}
 
       {/* ── Create / edit modal ── */}
-      {modal && (
+      {canWrite && modal && (
         <div className="fixed inset-0 z-50 bg-sidebar/40 flex items-center justify-center p-4">
-          <form onSubmit={submitQuote} className="bg-surface rounded-2xl border border-line w-full max-w-sm p-5">
+          <form role="dialog" aria-modal="true" aria-label={terms.quoteSingular} onSubmit={submitQuote} className="bg-surface rounded-2xl border border-line w-full max-w-sm p-5">
             <div className="flex items-center justify-between mb-3">
               <p className="text-sm font-semibold text-ink">
                 {modal.mode === "edit" ? `Modifica ${terms.quoteSingular}` : `Nuovo ${terms.quoteSingular}`}

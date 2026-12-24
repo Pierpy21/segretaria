@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
 import Sidebar from "./sidebar";
+import { PracticeProvider } from "./practice";
 import Header from "./header";
 import { currentNavItem, navText, type NavArea } from "@/app/constants/navigation";
 import { useSidebarBadges } from "@/app/hooks/use-sidebar-badges";
@@ -46,7 +47,7 @@ export default function AppShell({ area, children }: AppShellProps) {
   const isDashboard = area === "studio" && pathname === "/";
   const { title, subtitle } = isDashboard
     ? {
-        title: me?.user.firstName ? `${greeting}, ${me.user.firstName}` : "Dashboard",
+        title: me?.user.firstName ? `${greeting}, ${me.user.firstName}` : "Oggi",
         subtitle: [today, studioName].filter(Boolean).join("  ·  "),
       }
     : {
@@ -75,6 +76,7 @@ export default function AppShell({ area, children }: AppShellProps) {
   }, [syncNotice]);
 
   return (
+    <PracticeProvider key={pathname} area={area}>
     <div className="flex h-dvh overflow-hidden bg-background">
 
       <Sidebar badges={badges} onOpen={() => setMobileMenuOpen(true)} area={area} isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
@@ -101,5 +103,6 @@ export default function AppShell({ area, children }: AppShellProps) {
         </div>
       </main>
     </div>
+    </PracticeProvider>
   );
 }

@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback } from "react";
+import { usePractice } from "../layout/practice";
+
+import { useCallback, useState } from "react";
 import { useApiData } from "@/app/hooks/use-api-data";
 import { useMe } from "@/app/hooks/use-me";
 import { ErrorState, Skeleton } from "@/app/components/ui/async-state";
@@ -18,6 +20,8 @@ import InventoryCategoriesCard from "@/app/components/modules/settings-inventory
 
 /** Impostazioni dello studio: settore, moduli, terminologia, tipi di appuntamento, magazzino, ruoli e membri. */
 export default function SettingsPage() {
+  const practice = usePractice();
+  const [group, setGroup] = useState("Studio");
   const { data: me, loading: meLoading } = useMe();
   const canManage = can(me?.permissions, "settings:manage");
   const canManageMembers = can(me?.permissions, "members:manage");
@@ -41,16 +45,21 @@ export default function SettingsPage() {
     return <ErrorState message="Impossibile caricare le impostazioni." onRetry={reload} />;
   }
 
+  const groups = [
+    { name: "Studio", content: <><SectorCard settings={settings} onChange={onChange} /><ModulesCard settings={settings} onChange={onChange} /><TermsCard settings={settings} onChange={onChange} /></> },
+    { name: "Agenda", content: <AppointmentTypesCard settings={settings} onChange={onChange} /> },
+    { name: "Team", content: canManageMembers && <><MembersCard /><RolesCard modules={settings.modules} /></> },
+    { name: "Magazzino", content: settings.modules.inventory && <><InventoryItemTypesCard />{canWriteInventory && <InventoryCategoriesCard />}</> },
+  ].filter(g => g.content);
+  const active = groups.some(g => g.name === group) ? group : "Studio";
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
-      <SectorCard settings={settings} onChange={onChange} />
-      <ModulesCard settings={settings} onChange={onChange} />
-      <TermsCard settings={settings} onChange={onChange} />
-      <AppointmentTypesCard settings={settings} onChange={onChange} />
-      {canManageMembers && <MembersCard />}
-      {settings.modules.inventory && <InventoryItemTypesCard />}
-      {settings.modules.inventory && canWriteInventory && <InventoryCategoriesCard />}
-      {canManageMembers && <RolesCard modules={settings.modules} />}
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2" role="group" aria-label="Gruppo di impostazioni">
+        {groups.map(g => <button key={g.name} aria-pressed={active === g.name}
+          className={`px-3 min-h-11 rounded-xl font-semibold text-xs sm:text-sm ${active === g.name ? "bg-accent text-white" : "bg-surface border border-line hover:border-line-strong"}`}
+          onClick={() => { setGroup(g.name); if (g.name === "Agenda") practice(1); if (g.name === "Studio") practice(2); }}>{g.name}</button>)}
+      </div>
+      {groups.map(g => <div key={g.name} className={active === g.name ? "settings-group grid grid-cols-1 xl:grid-cols-2 gap-4 items-start" : "hidden"}>{g.content}</div>)}
     </div>
   );
 }

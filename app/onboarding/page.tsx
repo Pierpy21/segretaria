@@ -1,5 +1,7 @@
 "use client";
 
+import { BrandWordmark } from "@/app/components/brand/brand-wordmark";
+
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle } from "lucide-react";
@@ -60,7 +62,8 @@ export default function OnboardingPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-background p-4">
+    <main className="min-h-dvh flex flex-col gap-6 items-center justify-center bg-background p-4">
+      <BrandWordmark />
       <div className="w-full max-w-sm bg-surface rounded-2xl border border-line p-6 shadow-sm">
         {checking ? (
           <div className="space-y-3">

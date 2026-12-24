@@ -10,7 +10,7 @@ import type { SidebarBadges } from "@/app/types/api";
 import { currentNavItem, visibleNavItems, navText, type NavArea } from "@/app/constants/navigation";
 import { useTerms } from "@/app/hooks/use-terms";
 import { fullNameOf } from "@/lib/person-name";
-import { BrandWordmark } from "@/app/components/brand/brand-wordmark";
+import { TodayMark, BrandWordmark } from "@/app/components/brand/brand-wordmark";
 import { ProfileDialog } from "./profile-dialog";
 import { can } from "@/lib/auth/permissions";
 
@@ -81,7 +81,7 @@ export default function Sidebar({ area, isOpen, onClose, onOpen, badges }: Sideb
               const active = activeHref === href;
               return <Link key={href} href={href} onClick={onClose} aria-current={active ? "page" : undefined}
                 className={`flex gap-3 items-center min-h-11 rounded-xl px-3 mb-0.5 text-[14px] ${active ? "text-pink bg-surface font-bold shadow-xs" : "text-ink hover:bg-ink/5 font-medium"}`}>
-                <Icon size={19} strokeWidth={active ? 2.2 : 1.8} className="shrink-0"/>
+                {area === "studio" && href === "/" ? <TodayMark/> : <Icon size={19} strokeWidth={active ? 2.2 : 1.8} className="shrink-0"/>}
                 <span className="flex-1">{navText(label, terms)}</span>
                 {count > 0 && <span className={`text-[11px] text-center font-semibold rounded-full min-w-5 px-1.5 leading-5 ${badge === "chat" ? "bg-accent text-white" : "bg-ink/7 text-ink-muted"}`}>{count > 99 ? "99+" : count}</span>}
               </Link>;
@@ -102,9 +102,12 @@ export default function Sidebar({ area, isOpen, onClose, onOpen, badges }: Sideb
     <nav aria-label="Navigazione rapida" className="lg:hidden fixed inset-x-0 bottom-0 flex bg-surface border-t border-line z-30 pb-[env(safe-area-inset-bottom)]">
       {direct.map(({href,label,icon:Icon}) => <Link key={href} href={href} aria-current={activeHref === href ? "page" : undefined}
         className="flex flex-col items-center justify-center gap-1 flex-1 min-w-0 h-16 text-[10px] font-semibold text-ink-muted aria-[current=page]:text-accent">
-        <Icon size={20}/><span className="truncate max-w-full">{href === "/" ? "Oggi" : navText(label,terms)}</span>
+        {href === "/" ? <TodayMark/> : <span className="relative">
+          <Icon size={20}/>
+          {href === "/chat" && !!badges?.chat && <span className="absolute -top-1.5 -right-3 min-w-4 rounded-full bg-pink px-1 text-[10px] leading-4 text-white ring-2 ring-surface">{badges.chat > 99 ? "99+" : badges.chat}</span>}
+        </span>}<span className="truncate max-w-full">{href === "/" ? "Oggi" : navText(label,terms)}</span>
       </Link>)}
-      <button onClick={onOpen} className="flex flex-col items-center justify-center gap-1 flex-1 text-[10px] font-semibold"><Ellipsis size={20}/>Altro</button>
+      <button onClick={onOpen} aria-expanded={isOpen} data-active={!direct.some(i => i.href === activeHref)} className="data-[active=true]:text-accent flex flex-col items-center justify-center gap-1 flex-1 text-[10px] font-semibold"><Ellipsis size={20}/>Altro</button>
     </nav>
   </>;
 }
