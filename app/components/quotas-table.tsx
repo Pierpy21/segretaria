@@ -27,23 +27,24 @@ export default function QuotesTable({ data, statusMap, onView, onEdit }: QuotesT
   const [query, setQuery] = useState("");
   const filtered = data.filter(q => [q.client, q.id, q.type].some(value => value.toLowerCase().includes(query.trim().toLowerCase())));
   return (
-    <div className="bg-surface rounded-2xl overflow-hidden flex flex-col border border-line">
+    <div className="quotes-container bg-surface rounded-2xl overflow-hidden flex flex-col border border-line">
       {/* Header */}
       <div className="flex flex-wrap gap-3 items-center justify-between px-5 py-4 border-b border-line">
         <div>
           <h2 className="text-sm font-semibold text-ink">{terms.quotePlural}</h2>
           <p className="text-xs text-ink-muted">{filtered.length} di {data.length}</p>
         </div>
-        <label className="flex items-center gap-2 text-sm rounded-xl border border-line bg-white px-3 py-2">
+        <label className="flex max-sm:w-full max-w-full items-center gap-2 text-sm rounded-xl border border-line bg-white px-3 py-2">
           <Search size={15}/>
           <input type="search" value={query} onChange={e => setQuery(e.target.value)}
-            aria-label={`Cerca ${terms.quotePlural.toLowerCase()}`} placeholder="Nome, codice o prestazione" className="w-48 max-w-full text-xs outline-none"/>
+            aria-label={`Cerca ${terms.quotePlural.toLowerCase()}`} placeholder="Nome, codice o prestazione" className="min-w-0 w-56 max-w-full text-xs outline-none"/>
         </label>
       </div>
 
       {/* Table Container */}
       <div className="flex-1 overflow-auto">
-        <table className="w-full text-xs">
+        {!filtered.length && <p role="status" className="py-6 px-4 text-sm text-center text-ink-muted">Nessun risultato. {query && <button className="font-semibold underline" onClick={() => setQuery("")}>Cancella ricerca</button>}</p>}
+        <table className="quote-list w-full text-xs">
           <thead>
             <tr className="bg-surface-muted">
               {[terms.clientSingular, "Prestazione", "Data", "Importo", "Stato", ""].map(h => (
@@ -89,19 +90,19 @@ export default function QuotesTable({ data, statusMap, onView, onEdit }: QuotesT
                       {/* Pulsante di View (Occhio) */}
                       {onView && <button
                         onClick={() => onView?.(q)}
-                        className="p-1.5 rounded-lg text-ink-muted hover:bg-line transition-colors"
-                        title="Apri scheda"
+                        className="p-2 flex items-center gap-1 rounded-lg text-ink-muted hover:bg-line transition-colors"
+                        aria-label={`Apri scheda ${q.client}`} title="Apri scheda"
                       >
-                        <Eye size={12} />
+                        <Eye size={16} /><span className="md:hidden font-semibold">Apri</span>
                       </button>}
 
                       {/* Pulsante di Edit (Matita) */}
                       {onEdit && <button
                         onClick={() => onEdit?.(q)}
                         className="p-1.5 rounded-lg text-ink-muted hover:bg-line transition-colors"
-                        title="Modifica"
+                        aria-label={`Modifica ${q.client}`} title="Modifica"
                       >
-                        <Pencil size={12} />
+                        <Pencil size={16} />
                       </button>}
                     </div>
                   </td>

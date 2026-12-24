@@ -24,6 +24,7 @@ export interface ReminderItem {
 }
 
 export interface CalendarEventData {
+  appointmentStatus?: import("../lib/appointment-status").AppointmentStatus;
   /** UUID della riga su DB */
   id: string;
   title: string;

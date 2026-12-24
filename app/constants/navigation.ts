@@ -31,7 +31,7 @@ export interface NavItem {
 /** Config unica di menu e intestazioni: sidebar e header la leggono entrambi. */
 export const NAV_ITEMS: readonly NavItem[] = [
   {
-    area: "studio", href: "/", label: "Dashboard", title: "", subtitle: "",
+    area: "studio", href: "/", label: "Oggi", title: "", subtitle: "",
     icon: LayoutDashboard, permission: "reports:read",
   },
   {

@@ -207,7 +207,7 @@ export default function InventoryItemPage({ id }: InventoryItemPageProps) {
               <p className="px-4 py-6 text-center text-xs text-ink-muted">Nessuna giacenza registrata.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left">
+                <table className="history-table w-full text-xs text-left">
                   <thead className="bg-surface-muted border-b border-line text-ink font-bold">
                     <tr>
                       {item.itemType.trackLot && <th className="px-4 py-2.5">{lotLabelOf(item.itemType)}</th>}
@@ -239,7 +239,7 @@ export default function InventoryItemPage({ id }: InventoryItemPageProps) {
               </p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left">
+                <table className="history-table w-full text-xs text-left">
                   <thead className="bg-surface-muted border-b border-line text-ink font-bold">
                     <tr>
                       <th className="px-4 py-2.5">Data</th>

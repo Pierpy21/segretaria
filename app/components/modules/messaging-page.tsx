@@ -1,5 +1,7 @@
 "use client";
 
+import { usePractice } from "../layout/practice";
+
 import { useSearchParams } from "next/navigation";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -21,6 +23,7 @@ function errorMessage(err: unknown): string {
 // ─── Component ──────────────────────────────────────────────────────────────
 
 export default function MessagingPage() {
+  const practice = usePractice();
   const params = useSearchParams();
   const chatsHook = useApiData<ChatListItem[]>("/api/conversations");
   const chats = chatsHook.data ?? [];
@@ -31,6 +34,7 @@ export default function MessagingPage() {
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(params.get("id"));
   const [mobileChatOpen, setMobileChatOpen] = useState(params.has("id"));
+  const [draftOpen, setDraftOpen] = useState(false);
   const [draftText, setDraftText] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
   const [sending, setSending] = useState(false);
@@ -52,9 +56,15 @@ export default function MessagingPage() {
     return byTab && bySearch;
   });
 
+  const firstUnread = filteredChats.find(c => c.unread > 0);
+
   function selectChat(chat: ChatListItem) {
+    if (chat.id !== selectedId) {
+      setReplyText("");
+      setDraftOpen(false);
+      setDraftText(null);
+    }
     setSelectedId(chat.id);
-    setDraftText(null);
     setActionError(null);
     setMobileChatOpen(true);
   }
@@ -117,7 +127,7 @@ export default function MessagingPage() {
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-[300px_1fr] lg:grid-cols-[340px_1fr] gap-4 h-[calc(100dvh-234px)] lg:h-[calc(100dvh-165px)] min-h-[480px]">
+    <div className="grid grid-cols-1 md:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)] gap-4 h-[calc(100dvh-216px)] lg:h-[calc(100dvh-165px)] min-h-[420px]">
       {/* Chat list */}
       <div className={`bg-surface rounded-2xl overflow-hidden flex flex-col border border-line ${
         mobileChatOpen ? "hidden md:flex" : "flex"
@@ -131,7 +141,8 @@ export default function MessagingPage() {
               type="text"
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="bg-transparent outline-none flex-1 text-xs text-ink placeholder-ink-muted"
+              aria-label="Cerca conversazioni"
+              className="min-w-0 bg-transparent outline-none flex-1 text-xs text-ink placeholder-ink-muted"
               placeholder={`Cerca ${terms.clientSingular.toLowerCase()}…`}
             />
           </div>
@@ -141,8 +152,9 @@ export default function MessagingPage() {
           {(["Tutte", "Non lette", "AI Attiva"] as const).map(t => (
             <button
               key={t}
-              onClick={() => setTab(t)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors
+              aria-pressed={tab === t}
+              onClick={() => {setTab(t); if (t === "Non lette") practice(1); if (t === "Tutte") practice(2);}}
+              className={`flex-1 px-1 min-h-10 rounded-xl text-xs font-semibold transition-colors
                 ${tab === t
                   ? "bg-accent text-accent-ink"
                   : "bg-surface-muted text-ink-muted border border-line hover:bg-line"
@@ -163,7 +175,8 @@ export default function MessagingPage() {
               <ErrorState message="Impossibile caricare le chat." onRetry={chatsHook.reload} />
             </div>
           ) : filteredChats.length === 0 ? (
-            <p className="px-4 py-6 text-xs text-center text-ink-muted">Nessuna conversazione.</p>
+            <p className="px-4 py-6 text-xs text-center text-ink-muted">{tab === "Non lette" && !query ? "Nessun messaggio da leggere." : "Nessuna conversazione trovata."}
+              {(tab !== "Tutte" || query) && <button className="block mx-auto mt-3 underline font-semibold py-2" onClick={() => {setTab("Tutte");setSearch("");practice(2);}}>Mostra tutte</button>}</p>
           ) : (
             filteredChats.map(chat => {
               const active = chat.id === selectedId;
@@ -240,7 +253,7 @@ export default function MessagingPage() {
               )}
             </div>
 
-            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+            <div className="flex-1 overflow-y-auto px-3 sm:px-5 py-4 space-y-3">
               {messagesHook.loading ? (
                 <div className="space-y-3">
                   <Skeleton className="h-12 w-2/3" />
@@ -253,7 +266,7 @@ export default function MessagingPage() {
                 messages.filter(m => m.from !== "ai-draft").map(m => (
                   <div key={m.id} className={`flex ${m.from === "user" ? "justify-end" : "justify-start"}`}>
                     <div
-                      className={`max-w-[70%] rounded-2xl px-3.5 py-2 text-sm
+                      className={`max-w-[90%] md:max-w-[75%] [overflow-wrap:anywhere] rounded-2xl px-3.5 py-2 text-sm
                         ${m.from === "user" ? "bg-accent text-accent-ink" : "bg-surface-muted text-ink"}`}
                     >
                       <p>{m.text}</p>
@@ -274,18 +287,21 @@ export default function MessagingPage() {
 
             {/* AI draft preview — waits for user approval before sending */}
             {pendingDraft && (
-              <div className="mx-5 mb-4 rounded-2xl border border-dashed border-accent-soft bg-accent/5 p-4 flex-shrink-0">
-                <div className="flex items-center gap-1.5 mb-2 text-[11px] font-bold text-accent-text">
-                  <Sparkles size={12} /> Bozza generata dall&apos;AI — risposta da approvare
-                </div>
-
+              <div className="mx-2 sm:mx-5 mb-2 rounded-2xl border border-line bg-surface-muted p-2 sm:p-3 flex-shrink-0">
+                <button aria-expanded={draftOpen} className="flex w-full items-center gap-2 min-h-10 px-2 font-semibold text-xs md:hidden" onClick={() => setDraftOpen(!draftOpen)}>
+                  <Sparkles size={16} className="text-pink"/> Bozza AI
+                  <span className="ml-auto underline underline-offset-2">{draftOpen ? "Riduci" : "Rivedi"}</span>
+                </button>
+                <div className={draftOpen ? "block" : "hidden md:block"}>
+                <p className="mb-2 text-xs font-semibold text-ink-muted"><span className="max-md:hidden">Bozza AI · </span>Controlla il testo prima di inviare</p>
                 <textarea
+                  aria-label="Bozza AI modificabile"
                   value={draftText ?? pendingDraft.text}
                   onChange={e => setDraftText(e.target.value)}
                   rows={3}
                   className="w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent resize-none"
                 />
-                <div className="flex items-center justify-end gap-2 mt-3">
+                <div className="flex flex-wrap items-center justify-end gap-2 mt-2">
                   <button
                     onClick={discardDraft}
                     disabled={sending}
@@ -295,17 +311,18 @@ export default function MessagingPage() {
                   </button>
                   <button
                     onClick={approveDraft}
-                    disabled={sending}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-accent-ink bg-accent hover:bg-accent-hover transition-colors disabled:opacity-60"
+                    disabled={sending || !(draftText ?? pendingDraft.text).trim()}
+                    className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-accent-ink bg-accent hover:bg-accent-hover transition-colors disabled:opacity-60"
                   >
                     {sending ? <LoaderCircle size={13} className="animate-spin" /> : <Check size={13} />} Approva e invia
                   </button>
+                </div>
                 </div>
               </div>
             )}
 
             {/* Manual reply */}
-            <form onSubmit={handleReplySubmit} className="flex items-center gap-2 px-5 py-3 border-t border-line flex-shrink-0">
+            <form onSubmit={handleReplySubmit} className={`${pendingDraft && draftOpen ? "hidden md:flex" : "flex"} items-center gap-2 px-2 sm:px-5 py-3 border-t border-line flex-shrink-0`}>
               <input
                 type="text"
                 value={replyText}
@@ -325,8 +342,11 @@ export default function MessagingPage() {
             </form>
           </>
         ) : (
-          <div className="flex-1 flex items-center justify-center text-sm text-ink-muted">
-            Seleziona una chat
+          <div className="flex-1 flex flex-col gap-3 items-center justify-center text-sm text-ink-muted text-center p-5">
+            <h2 className="text-lg font-bold text-ink">{firstUnread ? "Da leggere" : "Conversazioni"}</h2>
+            {firstUnread ? <button className="rounded-xl bg-accent px-4 py-3 text-white" onClick={() => selectChat(firstUnread)}>
+              Apri la chat con {firstUnread.name}
+            </button> : <p>Seleziona una conversazione per vedere i messaggi.</p>}
           </div>
         )}
       </div>

@@ -3,32 +3,25 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Ellipsis, LogOut, Plus, X } from "lucide-react";
+import { LogOut, Plus, X } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useMe, roleLabel, initialsOf } from "@/app/hooks/use-me";
 import type { SidebarBadges } from "@/app/types/api";
 import { currentNavItem, visibleNavItems, navText, type NavArea } from "@/app/constants/navigation";
 import { useTerms } from "@/app/hooks/use-terms";
 import { fullNameOf } from "@/lib/person-name";
-import { BrandWordmark } from "@/app/components/brand/brand-wordmark";
+import { TodayMark, BrandWordmark } from "@/app/components/brand/brand-wordmark";
 import { ProfileDialog } from "./profile-dialog";
 import { can } from "@/lib/auth/permissions";
-
-const groups = [
-  { title: "Panoramica", paths: ["/", "/agenda", "/chat", "/attivita"] },
-  { title: "Gestione", paths: ["/clienti", "/preventivi", "/magazzino"] },
-  { title: "Studio", paths: ["/contabile", "/impostazioni"] },
-];
 
 interface SidebarProps {
   area: NavArea;
   badges: SidebarBadges | null;
   isOpen: boolean;
   onClose: () => void;
-  onOpen: () => void;
 }
 
-export default function Sidebar({ area, isOpen, onClose, onOpen, badges }: SidebarProps) {
+export default function Sidebar({ area, isOpen, onClose, badges }: SidebarProps) {
   const pathname = usePathname();
   const { data: me } = useMe();
   const terms = useTerms();
@@ -37,10 +30,6 @@ export default function Sidebar({ area, isOpen, onClose, onOpen, badges }: Sideb
   const items = visibleNavItems(area, me);
   const activeHref = currentNavItem(area, pathname)?.href;
   const displayName = me && (fullNameOf(me.user) ?? me.user.email);
-  const sections = area === "studio" ? groups : [{title: "Area contabile", paths: items.map(x => x.href)}];
-  const direct = (area === "studio" ? ["/", "/agenda", "/chat", "/clienti"] : sections[0].paths.slice(0,3))
-    .flatMap(path => items.filter(item => item.href === path));
-
   useEffect(() => {
     if (!isOpen) return;
     const desktop = window.matchMedia("(min-width: 64rem)");
@@ -71,23 +60,19 @@ export default function Sidebar({ area, isOpen, onClose, onOpen, badges }: Sideb
           <Link href="/agenda?nuovo=1" onClick={onClose} className="flex justify-center gap-1.5 items-center bg-accent hover:bg-accent-hover text-white rounded-xl h-12 text-[13px] xl:text-sm font-semibold">
             <Plus size={19}/> Nuovo appuntamento
           </Link>}
-        {sections.map(({title, paths}) => {
-          const links = paths.flatMap(path => items.filter(item => item.href === path));
-          if (!links.length) return null;
-          return <div key={title} className="mt-6">
-            <p className="px-3 mb-2 text-[10px] uppercase tracking-[.14em] font-bold text-ink-muted">{title}</p>
-            {links.map(({href, label, icon: Icon, badge}) => {
-              const count = badge && badges ? badges[badge] : 0;
-              const active = activeHref === href;
-              return <Link key={href} href={href} onClick={onClose} aria-current={active ? "page" : undefined}
-                className={`flex gap-3 items-center min-h-11 rounded-xl px-3 mb-0.5 text-[14px] ${active ? "text-pink bg-surface font-bold shadow-xs" : "text-ink hover:bg-ink/5 font-medium"}`}>
-                <Icon size={19} strokeWidth={active ? 2.2 : 1.8} className="shrink-0"/>
-                <span className="flex-1">{navText(label, terms)}</span>
-                {count > 0 && <span className={`text-[11px] text-center font-semibold rounded-full min-w-5 px-1.5 leading-5 ${badge === "chat" ? "bg-accent text-white" : "bg-ink/7 text-ink-muted"}`}>{count > 99 ? "99+" : count}</span>}
-              </Link>;
-            })}
-          </div>;
-        })}
+        <div className="mt-6">
+          <p className="px-3 mb-2 text-[10px] uppercase tracking-[.14em] font-bold text-ink-muted">{area === "studio" ? "Menu principale" : "Area contabile"}</p>
+          {items.map(({href, label, icon: Icon, badge}) => {
+            const count = badge && badges ? badges[badge] : 0;
+            const active = activeHref === href;
+            return <Link key={href} href={href} onClick={onClose} aria-current={active ? "page" : undefined}
+              className={`flex gap-3 items-center min-h-11 rounded-xl px-3 mb-0.5 text-[14px] ${active ? "text-pink bg-surface font-bold shadow-xs" : "text-ink hover:bg-ink/5 font-medium"}`}>
+              {area === "studio" && href === "/" ? <TodayMark/> : <Icon size={19} strokeWidth={active ? 2.2 : 1.8} className="shrink-0"/>}
+              <span className="flex-1">{navText(label, terms)}</span>
+              {count > 0 && <span className={`text-[11px] text-center font-semibold rounded-full min-w-5 px-1.5 leading-5 ${badge === "chat" ? "bg-accent text-white" : "bg-ink/7 text-ink-muted"}`}>{count > 99 ? "99+" : count}</span>}
+            </Link>;
+          })}
+        </div>
       </nav>
       <div className="flex items-center p-4 gap-1 border-t border-line">
         <button onClick={e => setProfile(e.currentTarget)} className="min-w-0 flex flex-1 items-center gap-2.5 text-left p-1 rounded-xl hover:bg-ink/5" aria-label="Il tuo profilo">
@@ -99,12 +84,5 @@ export default function Sidebar({ area, isOpen, onClose, onOpen, badges }: Sideb
       </div>
     </aside>
     {profile && me && <ProfileDialog opener={profile} me={me} onClose={() => setProfile(null)} />}
-    <nav aria-label="Navigazione rapida" className="lg:hidden fixed inset-x-0 bottom-0 flex bg-surface border-t border-line z-30 pb-[env(safe-area-inset-bottom)]">
-      {direct.map(({href,label,icon:Icon}) => <Link key={href} href={href} aria-current={activeHref === href ? "page" : undefined}
-        className="flex flex-col items-center justify-center gap-1 flex-1 min-w-0 h-16 text-[10px] font-semibold text-ink-muted aria-[current=page]:text-accent">
-        <Icon size={20}/><span className="truncate max-w-full">{href === "/" ? "Oggi" : navText(label,terms)}</span>
-      </Link>)}
-      <button onClick={onOpen} className="flex flex-col items-center justify-center gap-1 flex-1 text-[10px] font-semibold"><Ellipsis size={20}/>Altro</button>
-    </nav>
   </>;
 }

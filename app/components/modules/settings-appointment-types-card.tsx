@@ -24,7 +24,7 @@ interface TypeDraft {
   durationMinutes: string;
 }
 
-const DEFAULT_COLOR = "#0d9488";
+const DEFAULT_COLOR = "#e04a95";
 const EMPTY_DRAFT: TypeDraft = { label: "", color: DEFAULT_COLOR, durationMinutes: "30" };
 const MIN_DURATION = 5;
 const MAX_DURATION = 480;
@@ -173,7 +173,7 @@ export default function AppointmentTypesCard({ settings, onChange }: Appointment
     }
 
     return (
-      <li key={type.id} className="py-3 flex items-center justify-between gap-3">
+      <li key={type.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: type.color }} aria-hidden="true" />
           <div className="min-w-0">
