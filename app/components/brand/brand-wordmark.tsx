@@ -1,15 +1,15 @@
-interface BrandWordmarkProps {
-  /** "light" su sfondi scuri (sidebar), "default" su sfondi chiari */
-  tone?: "default" | "light";
-  className?: string;
-}
-
-/** Nome del brand: unico punto in cui il wordmark viene scritto con lo stile. */
-export function BrandWordmark({ tone = "default", className = "" }: BrandWordmarkProps) {
-  const base = tone === "light" ? "text-brand-ink" : "text-ink";
+/** Marchio di prodotto con firma C.PINSAI. */
+export function BrandWordmark() {
   return (
-    <span className={`font-bold text-xl tracking-tight ${base} ${className}`}>
-      Segretar<span className="text-accent">IA</span>
+    <span className="brand-lockup" role="img" aria-label="SegretarIA C.PINSAI">
+      <span aria-hidden="true">Segretar<span className="text-pink">IA</span></span>
+      <span className="brand-signature" aria-hidden="true">C<span className="brand-dot"/>PINS<span className="text-pink">AI</span></span>
     </span>
   );
+}
+
+export function TodayMark() {
+  return <span aria-hidden="true" className="today-mark grid size-5 shrink-0 place-items-center">
+    <span className="brand-dot"/>
+  </span>;
 }

@@ -1,158 +1,88 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { LogOut, Plus, X } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useMe, roleLabel, initialsOf } from "@/app/hooks/use-me";
-import { SECTORS } from "@/app/constants/sectors";
-import { useSidebarBadges } from "@/app/hooks/use-sidebar-badges";
+import type { SidebarBadges } from "@/app/types/api";
 import { currentNavItem, visibleNavItems, navText, type NavArea } from "@/app/constants/navigation";
 import { useTerms } from "@/app/hooks/use-terms";
 import { fullNameOf } from "@/lib/person-name";
-import { BrandWordmark } from "@/app/components/brand/brand-wordmark";
+import { TodayMark, BrandWordmark } from "@/app/components/brand/brand-wordmark";
+import { ProfileDialog } from "./profile-dialog";
+import { can } from "@/lib/auth/permissions";
 
 interface SidebarProps {
   area: NavArea;
-  isOpen?: boolean;
-  onClose?: () => void;
+  badges: SidebarBadges | null;
+  isOpen: boolean;
+  onClose: () => void;
 }
 
-function formatBadge(count: number): string {
-  return count > 99 ? "99+" : String(count);
-}
-
-export default function Sidebar({ area, isOpen = false, onClose }: SidebarProps) {
+export default function Sidebar({ area, isOpen, onClose, badges }: SidebarProps) {
   const pathname = usePathname();
   const { data: me } = useMe();
   const terms = useTerms();
-  // Testi del settore solo quando /api/me è caricato, per non mostrare quelli sbagliati
-  const sector = me?.company ? SECTORS[me.company.sector] : null;
-  // Ricaricato anche al cambio di pagina
-  const badges = useSidebarBadges(pathname);
+  const [profile, setProfile] = useState<HTMLElement | null>(null);
   const [signingOut, setSigningOut] = useState(false);
-
   const items = visibleNavItems(area, me);
-  const activeHref = currentNavItem(area, pathname ?? "")?.href;
-  const email = me?.user.email ?? null;
-  const fullName = me ? fullNameOf(me.user) : null;
-  const displayName = fullName ?? email;
-  const studioName = me?.company?.name ?? (me ? "Nessuno studio" : "…");
-  const role = roleLabel(me);
+  const activeHref = currentNavItem(area, pathname)?.href;
+  const displayName = me && (fullNameOf(me.user) ?? me.user.email);
+  useEffect(() => {
+    if (!isOpen) return;
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    desktop.addEventListener("change", onClose);
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("keydown", escape); desktop.removeEventListener("change", onClose); };
+  }, [isOpen, onClose]);
 
   async function signOut() {
     setSigningOut(true);
     try {
       await createSupabaseBrowserClient().auth.signOut();
     } finally {
-      window.location.href = "/login";
+      window.location.href = process.env.NEXT_PUBLIC_OFFLINE_PREVIEW === "1" ? "#/" : "/login";
     }
   }
 
-  return (
-    <>
-      {/* Mobile Backdrop Overlay */}
-      {isOpen && (
-        <div
-          onClick={onClose}
-          className="fixed inset-0 bg-sidebar/60 z-40 lg:hidden backdrop-blur-xs transition-opacity"
-        />
-      )}
-
-      <aside className={`fixed inset-y-0 left-0 z-50 w-64 flex-shrink-0 flex flex-col h-full overflow-hidden bg-brand transition-transform duration-300 ease-in-out lg:static lg:w-60 lg:translate-x-0 ${
-        isOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
-      }`}>
-
-      {/* Logo */}
-      <div className="px-5 py-5 border-b border-brand-hover flex items-center justify-between">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <BrandWordmark tone="light" />
-              {sector && <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-brand-hover text-brand-ink">{sector.badge}</span>}
-            </div>
-          </div>
-          <p className="text-[11px] mt-1.5 font-medium tracking-wide uppercase text-brand-ink-muted">
-            {area === "contabile" ? "Area contabile" : sector?.subtitle ?? " "}
-          </p>
-        </div>
-        {onClose && (
-          <button
-            onClick={onClose}
-            className="lg:hidden p-1.5 rounded-lg text-brand-ink-muted hover:text-brand-ink hover:bg-brand-hover"
-            aria-label="Chiudi menu"
-          >
-            ✕
-          </button>
-        )}
+  return <>
+    {isOpen && <button aria-label="Chiudi pannello" onClick={onClose} className="fixed inset-0 z-40 bg-ink/35 backdrop-blur-xs lg:hidden" />}
+    <aside className={`fixed inset-y-0 left-0 z-50 w-64 lg:w-[232px] xl:w-[254px] shrink-0 flex flex-col bg-sidebar border-r border-line lg:static lg:visible ${isOpen ? "shadow-xl" : "invisible"}`}>
+      <div className="flex items-center justify-center pt-8 pb-7">
+        <Link href={area === "studio" ? "/" : "/contabile"} onClick={onClose}><BrandWordmark /></Link>
+        <button aria-label="Chiudi menu" className="lg:hidden absolute right-3 top-3 p-1" onClick={onClose}><X size={18}/></button>
       </div>
-
-      {/* Nav */}
-      <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
-        <p className="text-[10px] font-semibold uppercase tracking-widest px-3 mb-2 text-brand-ink-muted">
-          Menu Principale
-        </p>
-
-        {items.map(({ href, label, icon: Icon, badge }) => {
-          const text = navText(label, terms);
-          const active = href === activeHref;
-          const count = badge && badges ? badges[badge] : 0;
-          return (
-            <Link
-              key={href}
-              href={href}
-              onClick={onClose}
-              aria-current={active ? "page" : undefined}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink
-                ${active
-                  ? "bg-brand-ink text-brand font-semibold"
-                  : "bg-transparent text-brand-ink-muted hover:bg-brand-hover hover:text-brand-ink"
-                }`}
-            >
-              <Icon size={16} className="flex-shrink-0" />
-              <span className="flex-1 leading-tight text-[13px]">{text}</span>
-
-              {count > 0 && (
-                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full
-                  ${active ? "bg-brand text-brand-ink" : "bg-brand-ink text-brand"}`}
-                >
-                  {formatBadge(count)}
-                </span>
-              )}
-            </Link>
-          );
-        })}
+      <nav className="flex-1 overflow-y-auto px-4 pb-4" aria-label="Menu principale">
+        {area === "studio" && can(me?.permissions,"calendar:write") &&
+          <Link href="/agenda?nuovo=1" onClick={onClose} className="flex justify-center gap-1.5 items-center bg-accent hover:bg-accent-hover text-white rounded-xl h-12 text-[13px] xl:text-sm font-semibold">
+            <Plus size={19}/> Nuovo appuntamento
+          </Link>}
+        <div className="mt-6">
+          <p className="px-3 mb-2 text-[10px] uppercase tracking-[.14em] font-bold text-ink-muted">{area === "studio" ? "Menu principale" : "Area contabile"}</p>
+          {items.map(({href, label, icon: Icon, badge}) => {
+            const count = badge && badges ? badges[badge] : 0;
+            const active = activeHref === href;
+            return <Link key={href} href={href} onClick={onClose} aria-current={active ? "page" : undefined}
+              className={`flex gap-3 items-center min-h-11 rounded-xl px-3 mb-0.5 text-[14px] ${active ? "text-pink bg-surface font-bold shadow-xs" : "text-ink hover:bg-ink/5 font-medium"}`}>
+              {area === "studio" && href === "/" ? <TodayMark/> : <Icon size={19} strokeWidth={active ? 2.2 : 1.8} className="shrink-0"/>}
+              <span className="flex-1">{navText(label, terms)}</span>
+              {count > 0 && <span className={`text-[11px] text-center font-semibold rounded-full min-w-5 px-1.5 leading-5 ${badge === "chat" ? "bg-accent text-white" : "bg-ink/7 text-ink-muted"}`}>{count > 99 ? "99+" : count}</span>}
+            </Link>;
+          })}
+        </div>
       </nav>
-
-      {/* User Footer */}
-      <div className="px-4 py-4 border-t border-brand-hover">
-        <div className="flex items-center gap-3">
-          <div
-            className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-brand flex-shrink-0 bg-brand-ink"
-            title={email ?? undefined}
-          >
-            {initialsOf(displayName)}
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-brand-ink truncate" title={email ?? undefined}>{displayName ?? "…"}</p>
-            <p className="text-[11px] text-brand-ink-muted truncate" title={studioName}>
-              {role ? `${role} · ${studioName}` : studioName}
-            </p>
-          </div>
-          <button
-            onClick={() => void signOut()}
-            disabled={signingOut}
-            className="p-1.5 rounded-lg text-brand-ink-muted hover:bg-brand-hover hover:text-brand-ink transition-colors disabled:opacity-50"
-            title="Logout"
-            aria-label="Esci"
-          >
-            <LogOut size={14} />
-          </button>
-        </div>
+      <div className="flex items-center p-4 gap-1 border-t border-line">
+        <button onClick={e => setProfile(e.currentTarget)} className="min-w-0 flex flex-1 items-center gap-2.5 text-left p-1 rounded-xl hover:bg-ink/5" aria-label="Il tuo profilo">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-brand-ink text-sm font-bold">{initialsOf(displayName)}</span>
+          <span className="min-w-0"><span className="block truncate text-[13px] font-semibold">{displayName}</span>
+            <span className="block truncate text-xs text-ink-muted">{roleLabel(me)}</span></span>
+        </button>
+        <button onClick={signOut} aria-label="Esci" title="Esci" disabled={signingOut} className="p-2 text-ink-muted rounded-lg hover:bg-ink/5"><LogOut size={17}/></button>
       </div>
-
     </aside>
-    </>
-  );
+    {profile && me && <ProfileDialog opener={profile} me={me} onClose={() => setProfile(null)} />}
+  </>;
 }

@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "anteprima": "node anteprima/build.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -28,8 +29,10 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.0",
+    "esbuild": "^0.25.12",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "postcss": "^8.5.15",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

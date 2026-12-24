@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
 import Sidebar from "./sidebar";
+import MobileNav from "./mobile-nav";
+import { PracticeProvider } from "./practice";
 import Header from "./header";
 import { currentNavItem, navText, type NavArea } from "@/app/constants/navigation";
-import { useMe, roleLabel } from "@/app/hooks/use-me";
+import { useSidebarBadges } from "@/app/hooks/use-sidebar-badges";
+import { useMe } from "@/app/hooks/use-me";
 import { useTerms } from "@/app/hooks/use-terms";
 
 interface AppShellProps {
@@ -29,6 +32,8 @@ function formatToday(): string {
 export default function AppShell({ area, children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const badges = useSidebarBadges(pathname);
+  const paramsKey = useSearchParams().toString();
   const { data: me } = useMe();
   const terms = useTerms();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -37,15 +42,14 @@ export default function AppShell({ area, children }: AppShellProps) {
   const today = useSyncExternalStore(noopSubscribe, formatToday, () => null);
 
   const studioName = me?.company?.name ?? null;
-  const honorific = roleLabel(me);
-  const lastName = me?.user.lastName ?? null;
+  const hour = useSyncExternalStore(noopSubscribe, () => new Date().getHours(), () => 10);
+  const greeting = hour < 13 ? "Buongiorno" : hour < 18 ? "Buon pomeriggio" : "Buonasera";
   const current = currentNavItem(area, pathname);
   const isDashboard = area === "studio" && pathname === "/";
   const { title, subtitle } = isDashboard
     ? {
-        // Con il cognome noto il titolo è personale (es. "Titolare Rossi"), altrimenti nome dello studio
-        title: lastName && honorific ? `${honorific} ${lastName}` : (studioName ?? "Dashboard"),
-        subtitle: today ? `${today} — Benvenuto${studioName ? ` · ${studioName}` : ""}` : "",
+        title: me?.user.firstName ? `${greeting}, ${me.user.firstName}` : "Oggi",
+        subtitle: [today, studioName].filter(Boolean).join("  ·  "),
       }
     : {
         title: current ? navText(current.title, terms) : "",
@@ -73,15 +77,15 @@ export default function AppShell({ area, children }: AppShellProps) {
   }, [syncNotice]);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-surface-muted">
+    <PracticeProvider key={pathname} area={area}>
+    <div className="flex h-dvh overflow-hidden bg-background">
 
-      <Sidebar area={area} isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
+      <Sidebar badges={badges} area={area} isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
+      <MobileNav area={area} badges={badges} isMenuOpen={mobileMenuOpen} onOpenMenu={() => setMobileMenuOpen(true)} />
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-
-        <Header onMenuClick={() => setMobileMenuOpen(true)} />
-
-        <main className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-4">
+      <main key={pathname} className="studio-page flex-1 min-w-0 overflow-y-auto" inert={mobileMenuOpen}>
+        <div className="mx-auto max-w-[1580px] px-3.5 py-4 sm:px-7 sm:py-5 lg:py-7 xl:p-9 space-y-5 xl:space-y-6 pb-24 sm:pb-24 lg:pb-8">
+          <Header badges={badges} area={area} title={title} subtitle={subtitle} onMenuClick={() => setMobileMenuOpen(true)} />
 
           {/* Sync notice (ritorno OAuth) */}
           {syncNotice && (
@@ -97,18 +101,10 @@ export default function AppShell({ area, children }: AppShellProps) {
             </div>
           )}
 
-          {/* Page Heading */}
-          <div>
-            <h1 className="text-base sm:text-lg font-bold text-ink">{title}</h1>
-            <p className="text-xs text-ink-muted">{subtitle}</p>
-          </div>
-
-          {children}
-
-          {/* Bottom Spacer */}
-          <div className="h-2" />
-        </main>
-      </div>
+          <div key={paramsKey}>{children}</div>
+        </div>
+      </main>
     </div>
+    </PracticeProvider>
   );
 }

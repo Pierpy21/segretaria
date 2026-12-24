@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, MessageSquare, Calendar, Wrench, FileText, Wallet, Settings, Package, type LucideIcon } from "lucide-react";
+import { LayoutDashboard, Users, MessageSquare, Calendar, ListChecks, FileText, Wallet, Settings, Package, type LucideIcon } from "lucide-react";
 import { can, type AccessProfile, type Permission } from "@/lib/auth/permissions";
 import type { MeResponse, SidebarBadges } from "@/app/types/api";
 import type { Terms } from "@/app/types/settings";
@@ -31,24 +31,24 @@ export interface NavItem {
 /** Config unica di menu e intestazioni: sidebar e header la leggono entrambi. */
 export const NAV_ITEMS: readonly NavItem[] = [
   {
-    area: "studio", href: "/", label: "Dashboard", title: "", subtitle: "",
+    area: "studio", href: "/", label: "Oggi", title: "", subtitle: "",
     icon: LayoutDashboard, permission: "reports:read",
   },
   {
     area: "studio", href: "/clienti", label: t => t.clientPlural,
-    title: t => `Elenco & Schede ${t.clientPlural}`,
+    title: t => t.clientPlural,
     subtitle: t => t.clientsSubtitle,
     icon: Users, permission: "clients:read", badge: "patients",
   },
   {
-    area: "studio", href: "/chat", label: "Chat",
-    title: t => `Chat & Comunicazioni ${t.clientPlural}`,
+    area: "studio", href: "/chat", label: "Messaggi",
+    title: "Messaggi",
     subtitle: t => t.chatSubtitle,
     icon: MessageSquare, permission: "chat:read", badge: "chat",
   },
   {
-    area: "studio", href: "/agenda", label: "Agenda & Appuntamenti",
-    title: "Agenda & Appuntamenti",
+    area: "studio", href: "/agenda", label: "Agenda",
+    title: "Agenda",
     subtitle: t => t.agendaSubtitle,
     icon: Calendar, permission: "calendar:read", badge: "calendar",
   },
@@ -56,7 +56,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     area: "studio", href: "/attivita", label: t => t.tasksLabel,
     title: t => t.tasksLabel,
     subtitle: t => t.tasksSubtitle,
-    icon: Wrench, permission: "tasks:read", badge: "tasks",
+    icon: ListChecks, permission: "tasks:read", badge: "tasks",
   },
   {
     area: "studio", href: "/preventivi", label: t => t.quotePlural,

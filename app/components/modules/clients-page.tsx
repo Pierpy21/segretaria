@@ -1,6 +1,11 @@
 "use client";
 
+import { usePractice, usePracticeOpen } from "../layout/practice";
+
+import { useSearchParams } from "next/navigation";
+
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import Image from "next/image";
 import {
   Search,
@@ -105,7 +110,7 @@ function ClientAvatar({ client, className }: { client: Pick<ClientResponse, "nam
 /** Badge per le sezioni con dati sensibili (etichetta dalla terminologia dello studio) */
 function SensitiveTag({ label }: { label: string }) {
   return (
-    <span className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+    <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
       {label}
     </span>
   );
@@ -149,7 +154,7 @@ function ClientAttributesCard({ client, canWrite, canWriteSensitive, onSaved }: 
         {canWrite && draft === null && (
           <button
             onClick={() => setDraft({ ...client.attributes })}
-            className="px-2.5 py-1 rounded-lg text-[11px] font-bold text-accent-text bg-accent/10 hover:bg-accent/20 transition-colors"
+            className="px-2.5 py-1 rounded-lg text-[11px] font-bold text-white bg-accent hover:bg-accent-hover transition-colors"
           >
             Modifica
           </button>
@@ -195,6 +200,9 @@ function ClientAttributesCard({ client, canWrite, canWriteSensitive, onSaved }: 
 // ─── Component ──────────────────────────────────────────────────────────────
 
 export default function ClientsPage() {
+  const practice = usePractice();
+  const guideOpen = usePracticeOpen();
+  const params = useSearchParams();
   const clientsHook = useApiData<ClientResponse[]>("/api/clients");
   const clients = clientsHook.data ?? [];
   const { data: me } = useMe();
@@ -205,11 +213,11 @@ export default function ClientsPage() {
   const canWriteSensitive = can(me?.permissions, "sensitive:write");
   const hasAssets = me?.modules.assets === true;
 
-  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<"detail" | "list">("list");
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(params.get("id"));
+  const [viewMode, setViewMode] = useState<"detail" | "list">(params.get("id") ? "detail" : "list");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const [showNewModal, setShowNewModal] = useState(false);
+  const [showNewModal, setShowNewModal] = useState(params.has("nuovo"));
   const emptyForm: ClientForm = { ...EMPTY_FORM, clientType: me?.company?.sector ?? EMPTY_FORM.clientType };
   const [form, setForm] = useState<ClientForm>(emptyForm);
   const [formError, setFormError] = useState<string | null>(null);
@@ -232,6 +240,7 @@ export default function ClientsPage() {
   );
 
   function openDetail(id: string) {
+    document.querySelector("main")?.scrollTo({top: 0});
     setSelectedClientId(id);
     setViewMode("detail");
   }
@@ -271,9 +280,9 @@ export default function ClientsPage() {
     }
   }
 
-  const newClientModal = showNewModal && (
+  const newClientModal = canWrite && showNewModal && (
     <div className="fixed inset-0 z-50 bg-sidebar/40 flex items-center justify-center p-4">
-      <form onSubmit={submitClient} className="bg-surface rounded-2xl border border-line w-full max-w-md p-5 space-y-3.5 max-h-[90vh] overflow-y-auto">
+      <form role="dialog" aria-modal="true" aria-label={terms.clientSingular} onSubmit={submitClient} className="bg-surface rounded-2xl border border-line w-full max-w-md p-5 space-y-3.5 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-2 border-b border-line">
           <p className="text-sm font-bold text-ink">Nuovo {terms.clientSingular}</p>
           <button type="button" onClick={() => setShowNewModal(false)} className="p-1 rounded-lg text-ink-muted hover:bg-surface-muted" aria-label="Chiudi">
@@ -410,14 +419,14 @@ export default function ClientsPage() {
   return (
     <div className="space-y-4">
       {/* ── Top Bar / Header ── */}
-      <div className="bg-surface rounded-2xl border border-line px-5 py-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-        <div className="flex items-center gap-3">
+      <div className="bg-surface rounded-2xl border border-line px-4 py-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+        <div className="flex flex-wrap min-w-0 items-center gap-3">
           {viewMode === "detail" ? (
             <button
               onClick={() => setViewMode("list")}
               className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-ink bg-surface-muted hover:bg-line hover:text-accent-text border border-line-strong transition-all shadow-xs cursor-pointer"
             >
-              <ArrowLeft size={15} /> ← Torna all&apos;Elenco {terms.clientPlural}
+              <ArrowLeft size={15} /> Torna all’elenco
             </button>
           ) : (
             <div className="flex items-center gap-2.5">
@@ -426,18 +435,18 @@ export default function ClientsPage() {
               </div>
               <div>
                 <h2 className="text-base font-bold text-ink">Elenco {terms.clientPlural}</h2>
-                <p className="text-xs text-ink-muted">{clients.length} {terms.clientPlural.toLowerCase()} registrati — Seleziona una scheda per aprirla</p>
+                <p className="text-xs text-ink-muted">{clients.length} schede</p>
               </div>
             </div>
           )}
 
           {viewMode === "detail" && clients.length > 0 && (
-            <div className="flex items-center gap-2 pl-3 border-l border-line">
-              <span className="text-xs font-bold text-ink-muted">Cliente:</span>
+            <div className="flex items-center min-w-0 gap-2 sm:pl-3 sm:border-l border-line">
+              <span className="text-xs font-bold text-ink-muted">{terms.clientSingular}</span>
               <select
-                value={selectedClientId ?? ""}
+                aria-label={terms.clientSingular} value={selectedClientId ?? ""}
                 onChange={e => openDetail(e.target.value)}
-                className="text-xs font-bold text-ink bg-surface-muted border border-line-strong rounded-xl px-3 py-1.5 outline-none focus:border-accent cursor-pointer"
+                className="min-w-0 text-xs font-bold text-ink bg-surface-muted border border-line-strong rounded-xl px-3 py-1.5 outline-none focus:border-accent cursor-pointer"
               >
                 {clients.map(c => (
                   <option key={c.id} value={c.id}>
@@ -451,15 +460,10 @@ export default function ClientsPage() {
 
         {/* View mode toggle & Action buttons */}
         <div className="flex items-center gap-2">
-          {viewMode === "detail" && (
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200">
-              Scheda Aperta
-            </span>
-          )}
-          {canWrite && (
+          {canWrite && viewMode === "list" && (
             <button
               onClick={openCreate}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-accent-ink bg-accent hover:bg-accent-hover shadow-sm transition-colors"
+              className="flex min-h-11 items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-accent-ink bg-accent hover:bg-accent-hover shadow-sm transition-colors"
             >
               <Plus size={14} /> Nuovo {terms.clientSingular}
             </button>
@@ -488,21 +492,28 @@ export default function ClientsPage() {
         </div>
       )}
 
-      {viewMode === "list" && clients.length > 0 && (
+      {viewMode === "list" && (clients.length > 0 || guideOpen) && (
         <div className="bg-surface rounded-2xl border border-line overflow-hidden shadow-2xs">
           <div className="p-4 border-b border-line flex flex-wrap items-center justify-between gap-3 bg-surface-muted/50">
-            <div className="flex items-center gap-2 max-w-sm flex-1 bg-surface border border-line-strong rounded-xl px-3 py-2 text-xs shadow-2xs">
+            <div className="flex items-center gap-2 min-w-0 w-full sm:max-w-sm bg-surface border border-line-strong rounded-xl px-3 py-2 text-xs shadow-2xs">
               <Search size={14} className="text-ink-muted" />
               <input
-                type="text"
+                type="search"
                 value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Cerca per nome, codice cliente, telefono..."
-                className="bg-transparent outline-none flex-1 text-ink placeholder:text-ink-muted font-medium"
+                aria-label={`Cerca ${terms.clientPlural.toLowerCase()}`}
+                onChange={e => {
+                  const value = e.target.value;
+                  setSearchQuery(value);
+                  const text = value.trim().toLowerCase();
+                  if (text.length >= 2) practice(1);
+                  if (!value) practice(2);
+                }}
+                placeholder="Nome, codice o telefono"
+                className="min-w-0 bg-transparent outline-none flex-1 text-ink placeholder:text-ink-muted font-medium"
               />
             </div>
             <p className="text-xs font-medium text-ink-muted">
-              Clicca su un cliente per aprirne la <strong className="text-ink">scheda</strong>
+              {filteredClients.length} di {clients.length}
             </p>
           </div>
 
@@ -511,12 +522,12 @@ export default function ClientsPage() {
           )}
 
           {/* Mobile Client Cards */}
-          <div className="md:hidden divide-y divide-line">
+          <div className="xl:hidden sm:grid sm:grid-cols-2 divide-y divide-line">
             {filteredClients.map(c => (
-              <div
+              <button
                 key={c.id}
                 onClick={() => openDetail(c.id)}
-                className="p-4 hover:bg-accent/5 cursor-pointer transition-colors active:bg-accent/10"
+                className="w-full text-left p-4 hover:bg-ink/5 cursor-pointer transition-colors active:bg-ink/10"
               >
                 <div className="flex items-center justify-between gap-3 mb-2">
                   <div className="flex items-center gap-3">
@@ -526,7 +537,7 @@ export default function ClientsPage() {
                       <p className="text-[11px] text-ink-muted">{[c.id, c.dateOfBirth].filter(Boolean).join(" · ")}</p>
                     </div>
                   </div>
-                  <span className="px-2.5 py-1 rounded-lg text-xs font-bold text-accent-text bg-accent/10">
+                  <span className="shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-pink">
                     Apri →
                   </span>
                 </div>
@@ -538,16 +549,16 @@ export default function ClientsPage() {
                     </span>
                   )}
                 </div>
-              </div>
+              </button>
             ))}
           </div>
 
           {/* Desktop Table View */}
-          <div className="hidden md:block overflow-x-auto">
+          <div className="hidden xl:block patient-table">
             <table className="w-full text-xs text-left">
               <thead className="bg-surface-muted border-b border-line text-ink font-bold">
                 <tr>
-                  <th className="px-5 py-3">Cliente</th>
+                  <th className="px-5 py-3">{terms.clientSingular}</th>
                   <th className="px-5 py-3">ID Cartella</th>
                   <th className="px-5 py-3">Data di Nascita</th>
                   <th className="px-5 py-3">Contatti</th>
@@ -561,13 +572,13 @@ export default function ClientsPage() {
                   <tr
                     key={c.id}
                     onClick={() => openDetail(c.id)}
-                    className="hover:bg-accent/5 cursor-pointer transition-colors"
+                    className="hover:bg-ink/5 cursor-pointer transition-colors"
                   >
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
                         <ClientAvatar client={c} className="w-9 h-9 border border-line" />
                         <div>
-                          <p className="font-bold text-ink text-sm">{c.name}</p>
+                          <button className="font-bold text-left text-ink text-sm hover:underline">{c.name}</button>
                           <p className="text-[11px] text-ink-muted">{c.fiscalCode}</p>
                         </div>
                       </div>
@@ -587,14 +598,14 @@ export default function ClientsPage() {
                     </td>
                     {canSensitive && (
                       <td className="px-5 py-3.5">
-                        <span className="inline-block px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 max-w-[220px] truncate">
+                        <span className="inline-block px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 max-w-32 2xl:max-w-[190px] truncate">
                           {c.recommendation}
                         </span>
                       </td>
                     )}
                     <td className="px-5 py-3.5 text-right">
-                      <button className="px-3 py-1.5 rounded-lg text-xs font-bold text-accent-text bg-accent/10 hover:bg-accent/20 transition-colors">
-                        Apri Scheda →
+                      <button className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-accent hover:bg-accent-hover transition-colors">
+                        Apri
                       </button>
                     </td>
                   </tr>
@@ -615,9 +626,9 @@ export default function ClientsPage() {
       )}
 
       {viewMode === "detail" && currentClient && (
-        <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-4 items-start">
+        <div className="patient-profile grid grid-cols-1 xl:grid-cols-[340px_minmax(0,1fr)] gap-4 items-start">
           {/* ══════════ LEFT COLUMN ══════════ */}
-          <div className="space-y-3.5">
+          <div className="flex flex-col gap-3.5 min-w-0">
             {canSensitive && (
             <div className="bg-surface rounded-2xl border border-line p-4 shadow-2xs hover:border-line-strong transition-all">
               <div className="flex items-start justify-between gap-3 mb-2">
@@ -631,15 +642,15 @@ export default function ClientsPage() {
               <p className="text-xs font-normal text-ink-muted leading-relaxed mb-2.5">
                 {currentClient.previousVisit?.details || "Nessuna nota della visita precedente."}
               </p>
-              <button className="text-xs font-bold text-accent-text hover:text-ink flex items-center gap-1 transition-colors">
-                See visit history <ChevronRight size={13} />
+              <button onClick={() => document.getElementById("prestazioni")?.focus()} className="text-xs font-bold text-accent-text hover:text-ink flex items-center gap-1 min-h-10">
+                Vai allo storico <ChevronRight size={13} />
               </button>
             </div>
 
             )}
 
             {/* 2. Client Identity Card */}
-            <div className="bg-surface rounded-2xl border border-line p-4 shadow-2xs">
+            <div className="order-first bg-surface rounded-2xl border border-line p-4 shadow-2xs">
               {/* Header profile */}
               <div className="flex items-center gap-3 mb-3">
                 <div className="relative">
@@ -671,23 +682,23 @@ export default function ClientsPage() {
                   <div>
                     <div className="flex items-center gap-1.5 text-ink-muted text-[11px] font-semibold mb-1">
                       <Calendar size={12} className="text-amber-600" />
-                      <span>Date of birth</span>
+                      <span>Data di nascita</span>
                     </div>
                     <p className="text-xs font-bold text-ink">{currentClient.dateOfBirth ?? "Non indicata"}</p>
                   </div>
                   <div>
                     <div className="flex items-center gap-1.5 text-ink-muted text-[11px] font-semibold mb-1">
                       <Phone size={12} className="text-emerald-600" />
-                      <span>Phone number</span>
+                      <span>Telefono</span>
                     </div>
-                    <p className="text-xs font-bold text-ink">{currentClient.phone}</p>
+                    {currentClient.phone ? <a className="text-xs font-bold underline underline-offset-2" href={`tel:${currentClient.phone.replace(/[^+0-9]/g, "")}`}>{currentClient.phone}</a> : "—"}
                   </div>
                 </div>
 
                 <div>
                   <div className="flex items-center gap-1.5 text-ink-muted text-[11px] font-semibold mb-1">
                     <MapPin size={12} className="text-accent-text" />
-                    <span>Home address</span>
+                    <span>Indirizzo</span>
                   </div>
                   <p className="text-xs font-bold text-ink leading-snug">{currentClient.address}</p>
                 </div>
@@ -713,10 +724,10 @@ export default function ClientsPage() {
               />
             )}
 
-            {/* 4. Insurance Card */}
-            <div className="bg-surface rounded-2xl border border-line p-4 shadow-2xs overflow-hidden">
+            <details className="bg-surface rounded-2xl border border-line p-4 shadow-2xs overflow-hidden">
+              <summary className="text-sm font-bold">Convenzione e tessera</summary>
               {/* Virtual credit-card style layout */}
-              <div className="rounded-xl p-3.5 bg-gradient-to-br from-surface-muted via-accent-soft/20 to-accent/10 border border-line mb-3 relative">
+              <div className="rounded-xl mt-3 p-3.5 bg-gradient-to-br from-surface-muted via-accent-soft/20 to-accent/10 border border-line mb-3 relative">
                 <div className="flex items-center justify-between mb-3">
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface text-ink border border-line-strong">
                     <span className="w-1.5 h-1.5 rounded-full bg-accent" />
@@ -735,12 +746,7 @@ export default function ClientsPage() {
                 </div>
               </div>
 
-              {/* Action Button */}
-              <button className="w-full py-2.5 rounded-xl bg-sidebar hover:bg-sidebar-hover text-sidebar-ink text-xs font-bold transition-colors text-center shadow-xs">
-                Insurance Card & Tessera
-              </button>
-            </div>
-
+            </details>
           </div>
 
           {/* ══════════ RIGHT COLUMN ══════════ */}
@@ -748,21 +754,21 @@ export default function ClientsPage() {
           <div className="space-y-4 min-w-0">
 
             {/* Storico Prestazioni Cliniche & Prossimi Trattamenti */}
-            <div className="bg-surface rounded-2xl border border-line p-5 shadow-2xs">
-              <div className="flex items-center justify-between mb-4">
+            <div id="prestazioni" tabIndex={-1} className="bg-surface rounded-2xl border border-line p-4 shadow-2xs">
+              <div className="flex flex-wrap gap-3 items-center justify-between mb-4">
                 <div>
                   <h3 className="text-sm font-bold text-ink">
                     Prestazioni & {terms.quotePlural} <SensitiveTag label={terms.sensitiveData} />
                   </h3>
                   <p className="text-xs text-ink-muted">Storico delle prestazioni eseguite e degli appuntamenti programmati</p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-ink bg-surface-muted border border-line-strong hover:bg-line">
-                    <Printer size={12} /> Stampa Scheda
+                <div className="flex flex-wrap items-center gap-2">
+                  <button onClick={() => window.print()} className="flex items-center gap-1 px-3 min-h-11 rounded-xl text-xs font-bold text-ink bg-surface-muted border border-line-strong hover:bg-line">
+                    <Printer size={15} /> Stampa scheda
                   </button>
-                  <button className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-accent-ink bg-accent hover:bg-accent-hover">
-                    <Plus size={12} /> Aggiungi Prestazione
-                  </button>
+                  {can(me?.permissions,"calendar:write") && <Link href="/agenda?nuovo=1" className="flex items-center gap-1 px-3 min-h-11 rounded-xl text-xs font-bold text-white bg-accent">
+                    <Plus size={15} /> Nuovo appuntamento
+                  </Link>}
                 </div>
               </div>
 
@@ -770,7 +776,7 @@ export default function ClientsPage() {
                 <p className="py-6 text-center text-xs text-ink-muted">Nessuna prestazione registrata.</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-left">
+                  <table className="history-table w-full text-xs text-left">
                     <thead className="bg-surface-muted border-y border-line text-ink font-bold">
                       <tr>
                         <th className="px-4 py-2.5">Data</th>
