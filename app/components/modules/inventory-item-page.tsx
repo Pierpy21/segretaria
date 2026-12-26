@@ -113,7 +113,7 @@ export default function InventoryItemPage({ id }: InventoryItemPageProps) {
             <ArrowLeft size={14} /> Torna a {terms.inventoryLabel}
           </Link>
           <div>
-            <h2 className="text-base font-bold text-ink flex flex-wrap items-center gap-2">
+            <h2 data-finder="record" className="text-base font-bold text-ink flex flex-wrap items-center gap-2">
               {item.name}
               {item.archivedAt && (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-surface-muted text-ink-muted border border-line-strong">Archiviato</span>
@@ -149,7 +149,7 @@ export default function InventoryItemPage({ id }: InventoryItemPageProps) {
 
       {actionError && <p role="alert" className="text-xs font-semibold text-red-800">{actionError}</p>}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-4 items-start">
         {/* ── Colonna sinistra: dati e campi personalizzati ── */}
         <div className="space-y-3.5">
           <div className="bg-surface rounded-2xl border border-line p-4 shadow-2xs">

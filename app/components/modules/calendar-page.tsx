@@ -463,7 +463,7 @@ export default function CalendarPage() {
                 const state = appointmentStates[key];
                 const active = statusFilter === key;
                 return (
-                  <button key={key} type="button" aria-pressed={active}
+                  <button key={key} type="button" aria-pressed={active} data-finder={state.label}
                     onClick={() => filterBy(active ? null : key)}
                     className="flex min-h-10 items-center justify-center gap-1 sm:gap-2 px-1 min-[365px]:px-2 sm:px-3 rounded-xl hover:bg-surface-muted aria-pressed:bg-white aria-pressed:shadow-sm"
                     style={active ? { boxShadow: `inset 0 0 0 2px ${state.color}` } : undefined}>
@@ -924,7 +924,7 @@ function EventDetail({ event, deleting, onDelete, onStatus }: { onStatus: (value
   return (
     <div className="flex-1 min-w-0">
       <div className="flex items-center gap-1.5 mb-0.5">
-        <p className="text-sm font-semibold text-ink">{event.title}</p>
+        <p data-finder="record" className="text-sm font-semibold text-ink">{event.title}</p>
         {event.isAiGenerated && (
           <span className="flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800">
             <Bot size={8} /> Prenotato da IA

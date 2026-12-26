@@ -17,7 +17,7 @@ function focusableIn(root: HTMLElement): HTMLElement[] {
 }
 
 interface ModalProps {
-  title: string;
+  title: ReactNode;
   /** Senza onClose la modale non si chiude (es. durante una richiesta in corso) */
   onClose?: () => void;
   role?: "dialog" | "alertdialog";
@@ -86,7 +86,7 @@ export function Modal({ title, onClose, role = "dialog", opener, children }: Mod
         className="bg-surface rounded-2xl border border-line w-full max-w-md p-5 space-y-3.5 max-h-[90vh] overflow-y-auto"
       >
         <div className="flex items-center justify-between pb-2 border-b border-line">
-          <p id={titleId} className="text-sm font-bold text-ink">{title}</p>
+          <p data-finder="task" id={titleId} className="text-sm font-bold text-ink">{title}</p>
           <button
             type="button"
             onClick={onClose}

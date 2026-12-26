@@ -5,9 +5,9 @@ import { quoteStatusLabel } from "@/lib/terms";
 
 /** Colori e icone degli stati (costanti UI). Le etichette arrivano dalla terminologia dello studio. */
 const STATUS_STYLE: Record<QuoteStatus, Omit<StatusMeta, "label">> = {
-  pending_ai: { bg: "#f9edcf", text: "#854d0e", icon: FileText },
+  pending_ai: { bg: "#fce2ee", text: "#813251", icon: FileText },
   quote_sent: { bg: "#e04a95", text: "#ffffff", icon: Send },
-  approved: { bg: "#e5efd9", text: "#48673e", icon: Check },
+  approved: { bg: "#f5efe2", text: "#4b2d20", icon: Check },
   declined: { bg: "#fee2e2", text: "#991b1b", icon: XCircle },
 };
 

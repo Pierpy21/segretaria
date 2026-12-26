@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="760" viewBox="0 0 1000 760" role="img" aria-labelledby="name">
+<title id="name">AriA</title>
+<defs>
+ <radialGradient id="porcelain" cx=".49" cy=".44" r=".58">
+ <stop stop-color="#fffaf5"/><stop offset=".69" stop-color="#f8ede7"/><stop offset=".9" stop-color="#e7d4ca"/><stop offset="1" stop-color="#fff9f4"/>
+ </radialGradient>
+ <linearGradient id="edge" x2="0" y2="1"><stop stop-color="#4b2d20"/><stop offset="1" stop-color="#3a2218"/></linearGradient>
+ <linearGradient id="shine" x2=".8" y2=".6"><stop stop-color="#fff" stop-opacity=".48"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity=".53"/></linearGradient>
+</defs>
+<g id="head">
+ <path fill="url(#porcelain)" stroke="#4b2d20" stroke-width="26" d="M22 437 C22 239 223 73 455 31 C746 -22 916 111 969 341 C1016 546 898 651 704 710 C581 748 345 748 217 689 C85 628 22 552 22 437Z"/>
+ <path fill="#4b2d20" d="M178 656Q466 786 825 645C739 745 610 753 475 753C340 753 252 726 178 656Z"/>
+ <path fill="#e04a95" d="M209 672C351 729 657 721 794 663C716 717 624 735 477 735C350 735 270 716 209 672Z"/>
+ <g fill="url(#shine)">
+ <path d="M155 233C176 171 316 98 389 91Q426 91 387 112Q277 165 186 230Q149 254 155 233Z"/>
+ <path d="M545 87C703 23 857 112 893 255Q897 272 883 269L843 268C784 155 707 101 578 109C546 109 506 103 545 87Z"/>
+ <path d="M76 461Q32 377 119 269Q142 244 136 291Q86 377 85 461Z"/>
+ </g>
+ <g fill="url(#edge)" transform="rotate(-7 510 382)">
+ <path d="M209 228Q267 116 357 173" stroke="#4b2d20" stroke-linecap="round" stroke-width="31" fill="none"/>
+ <ellipse cx="307" cy="390" rx="88" ry="134"/>
+ <path d="M622 333Q702 348 783 323C794 505 638 526 622 333Z"/>
+ <path d="M467 533Q552 560 604 480" stroke="#432519" stroke-linecap="round" stroke-width="32" fill="none"/>
+ <g fill="#fff"><ellipse cx="344" cy="317" rx="19" ry="29" transform="rotate(-23 344 317)"/><ellipse cx="744" cy="370" rx="16" ry="19"/></g>
+ </g>
+</g>
+</svg>

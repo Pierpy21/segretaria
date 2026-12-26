@@ -242,7 +242,7 @@ export default function MessagingPage() {
                 {selectedChat.initials}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-ink truncate">{selectedChat.name}</p>
+                <p data-finder="record" className="text-sm font-semibold text-ink truncate">{selectedChat.name}</p>
                 <p className="text-xs text-ink-muted">WhatsApp</p>
               </div>
               {selectedChat.ai && (
@@ -269,7 +269,7 @@ export default function MessagingPage() {
                       className={`max-w-[90%] md:max-w-[75%] [overflow-wrap:anywhere] rounded-2xl px-3.5 py-2 text-sm
                         ${m.from === "user" ? "bg-accent text-accent-ink" : "bg-surface-muted text-ink"}`}
                     >
-                      <p>{m.text}</p>
+                      <p data-finder={"msg-" + m.id}>{m.text}</p>
                       <p className={`text-[10px] mt-1 ${m.from === "user" ? "text-accent-ink/75" : "text-ink-muted"}`}>
                         {m.time}
                       </p>

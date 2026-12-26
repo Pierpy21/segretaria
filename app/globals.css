@@ -36,7 +36,6 @@
 @theme inline {
   --color-pink: var(--pink);
   --color-blush: var(--pink-light);
-  --color-guide-ink: #521039;
   --color-cocoa: var(--brown-800);
   --font-mono: Menlo, ui-monospace, monospace;
   --color-background: var(--background);
@@ -154,19 +153,6 @@ header .brand-lockup { font-size: clamp(1.125rem, calc(10vw - .875rem), 1.6875re
   .summary-metric .metric-icon { display:none; }
 }
 
-@media print {
-  body:has(.quote-detail) :is(aside, nav, header, button) { display:none; }
-  body:has(.quote-detail) :is(main, #root, div):has(.quote-detail) {
-    display:block;
-    height:auto;
-    overflow:visible;
-    padding:0;
-    margin:0;
-  }
-  div:has(> .quote-detail) > :not(.quote-detail) { display:none; }
-  .quote-detail { position:static; }
-}
-
 .today-mark .brand-dot { font-size: 2rem; }
 [aria-current="page"] .today-mark .brand-dot { box-shadow: 0 0 0 5px var(--accent-soft); }
 .studio-page main, .studio-page { scroll-padding-block: 1rem 6rem; }
@@ -209,13 +195,6 @@ header .brand-lockup { font-size: clamp(1.125rem, calc(10vw - .875rem), 1.6875re
 .studio-page :is(button,a)[aria-pressed], .studio-page :is(button,a).bg-accent {
   transition-property: box-shadow, border-color;
 }
-.patient-profile { overflow-wrap: anywhere; }
-.patient-table :is(td,th) { padding-inline: .62rem; overflow-wrap: anywhere; }
-.patient-table td:first-child { width: 23%; }
-.patient-table td:nth-child(4) { width: 19%; }
-.patient-table td:last-child { white-space: nowrap; }
-.patient-table td:first-child > div { gap:.45rem; }
-.patient-table td:first-child img { flex-shrink: 0; }
 @media (max-width: 1279px) {
   .history-table, .history-table tbody { display:block; }
   .history-table thead { display:none; }
@@ -260,14 +239,6 @@ header .brand-lockup { font-size: clamp(1.125rem, calc(10vw - .875rem), 1.6875re
 @media (max-width: 359px) {
   .studio-page header h1 { font-size:1.2rem; }
 }
-@media print {
-  body:has(.patient-profile) :is(aside, nav, header, button, .bg-accent) { display:none; }
-  body:has(.patient-profile) :is(main, #root, div):has(.patient-profile) {
-    display:block; height:auto; overflow:visible; padding:0; margin:0;
-  }
-  div:has(> .patient-profile) > :not(.patient-profile) { display:none; }
-}
-
 .quotes-container { container-type:inline-size; }
 @container (max-width: 720px) {
   .quote-list, .quote-list tbody { display:block; }
@@ -285,10 +256,6 @@ header .brand-lockup { font-size: clamp(1.125rem, calc(10vw - .875rem), 1.6875re
   .quote-list td:last-child > div { justify-content:flex-end; gap:.3rem; }
   .quote-list button { min-height: 42px; min-width: 40px; padding: .5rem; border: 1px solid var(--line); }
 }
-@media print {
-  .quote-detail { max-height:none; overflow:visible; }
-}
-
 .settings-group > :only-child { grid-column:1/-1; }
 @media (max-width:767px) {
   main:not(.studio-page) :is(input,textarea,select):not([type=checkbox],[type=radio]) { font-size:16px; }

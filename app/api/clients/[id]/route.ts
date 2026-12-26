@@ -1,3 +1,4 @@
+import type { NextRequest } from "next/server";
 import { apiOk, handleApiError } from "@/lib/api";
 import { getClient, updateClient } from "@/lib/data/clients";
 import { can } from "@/lib/auth/permissions";
@@ -7,11 +8,13 @@ import { parseClientCode, parseUpdateClientInput, readJsonObject } from "@/lib/v
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+/** `?stampa=1`: solo anagrafica, senza dati sensibili (foglio del preventivo). */
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const code = parseClientCode((await params).id);
+    const printing = request.nextUrl.searchParams.get("stampa") === "1";
     const client = await withPermission("clients:read", (tx, { companyId, permissions }) =>
-      getClient(tx, companyId, code, can(permissions, "sensitive:read")),
+      getClient(tx, companyId, code, !printing && can(permissions, "sensitive:read")),
     );
     if (!client) throw new NotFoundError("Cliente non trovato");
     return apiOk(client);

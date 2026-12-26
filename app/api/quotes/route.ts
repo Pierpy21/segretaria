@@ -1,13 +1,23 @@
+import type { NextRequest } from "next/server";
 import { apiOk, handleApiError } from "@/lib/api";
-import { createQuote, listQuotes } from "@/lib/data/quotes";
+import { can } from "@/lib/auth/permissions";
+import { createQuote, listQuotes, listQuotesWithClients } from "@/lib/data/quotes";
 import { withPermission } from "@/lib/db";
 import { parseQuoteInput, readJsonObject } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+/** `?anagrafica=1` aggiunge il codice della scheda cliente (solo con clients:read). */
+export async function GET(request: NextRequest) {
   try {
-    return apiOk(await withPermission("quotes:read", (tx, { companyId }) => listQuotes(tx, companyId)));
+    const withClients = request.nextUrl.searchParams.get("anagrafica") === "1";
+    return apiOk(
+      await withPermission("quotes:read", (tx, { companyId, permissions }) =>
+        withClients && can(permissions, "clients:read")
+          ? listQuotesWithClients(tx, companyId)
+          : listQuotes(tx, companyId),
+      ),
+    );
   } catch (err) {
     return handleApiError(err);
   }

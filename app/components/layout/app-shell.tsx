@@ -78,7 +78,7 @@ export default function AppShell({ area, children }: AppShellProps) {
 
   return (
     <PracticeProvider key={pathname} area={area}>
-    <div className="flex h-dvh overflow-hidden bg-background">
+    <div className="flex h-dvh overflow-hidden bg-background print:in-[body:has([data-print-sheet])]:hidden">
 
       <Sidebar badges={badges} area={area} isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
       <MobileNav area={area} badges={badges} isMenuOpen={mobileMenuOpen} onOpenMenu={() => setMobileMenuOpen(true)} />

@@ -129,8 +129,19 @@ export type UpdateTaskInput = Partial<Omit<CreateTaskInput, "assetId"> & { posit
 // POST /api/conversations/[id]/read → null (azzera unread)
 export interface CreateMessageInput { from: MessageFrom; text: string }
 
+// ─── Ricerca (AriA) ─────────────────────────────────────────────────────────
+// POST /api/finder body { query } → FinderHit[] (solo sezioni consentite dai permessi)
+export interface FinderHit {
+  label: string;
+  detail: string;
+  /** Pagina dell'area studio; la UI la adatta all'area visibile all'utente */
+  path: string;
+  /** Elemento da evidenziare: valore di data-finder, id o etichetta del pulsante */
+  target: string;
+}
+
 // ─── Preventivi ─────────────────────────────────────────────────────────────
-// GET    /api/quotes → Quote[]
+// GET    /api/quotes[?anagrafica=1] → Quote[] (anagrafica=1 aggiunge clientCode, solo con clients:read)
 // POST   /api/quotes body CreateQuoteInput → Quote
 // PATCH  /api/quotes/[id] body Partial<CreateQuoteInput & { status: QuoteStatus }> → Quote
 // DELETE /api/quotes/[id] → null
@@ -182,7 +193,7 @@ export interface UpdateAssetInput {
 
 // ─── Clienti ────────────────────────────────────────────────────────────────
 // GET   /api/clients → ClientResponse[]
-// GET   /api/clients/[id] → ClientResponse
+// GET   /api/clients/[id][?stampa=1] → ClientResponse (stampa=1: senza dati sensibili)
 // POST  /api/clients body CreateClientInput → ClientResponse
 // PATCH /api/clients/[id] body Partial<CreateClientInput> → ClientResponse
 // GET   /api/clients/fields?type=dentale → ClientFieldDefinition[] (ordinati per position)

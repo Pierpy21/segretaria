@@ -7,6 +7,8 @@ import { DEFAULT_MODULES, effectivePermissions } from "@/lib/auth/permissions";
 import { DEFAULT_TERMS } from "@/lib/terms";
 import { addDays, toISODate } from "@/app/lib/calendar-dates";
 import { formatEuro } from "@/app/lib/amount";
+import { finderHit, finderWords, matchesWords } from "@/app/lib/finder";
+import { clientCodeResolver } from "@/app/lib/quote-clients";
 
 const today = toISODate(new Date());
 const user = { id:"demo", firstName:"Toni", lastName:"Tomasello", email:"toni@example.test" };
@@ -62,6 +64,28 @@ const resources = {
 const members = [{...user,userId:user.id,isSelf:true,role:"owner",createdAt:today,customRoleId:null}];
 const offline = () => { throw new Error("Funzione non disponibile nell’anteprima locale."); };
 
+function find(text) {
+  const words = finderWords(text);
+  const hits = [];
+  const add = (section, row, label, detail, ...extra) => {
+    if (matchesWords(words, label, detail, ...extra)) hits.push(finderHit(section, row.id, label, detail, {day: section === "/agenda" ? row.date : undefined}));
+  };
+  patients.forEach(p => add("/clienti", p, p.name, p.phone || p.id, p.email, p.id));
+  quotes.forEach(q => add("/preventivi", q, q.client, [q.type,q.amount,q.date].join(" · "), q.description));
+  tasks.forEach(t => add("/attivita", t, t.title, t.description || "", t.assignedTo ?? ""));
+  reminders.filter(r => r.status !== "archived").forEach(r => add("/promemoria", r, r.text, "Promemoria · " + r.time));
+  stock.filter(s => !s.archivedAt).forEach(s => add("/magazzino", s, s.name, s.sku, s.note ?? ""));
+  for (const chat of chats) {
+    add("/chat", chat, chat.name, "Conversazione");
+    for (const m of INITIAL_CONVERSATIONS[chat.id] ?? []) {
+      if (m.from !== "ai-draft" && matchesWords(words, m.text)) hits.push(finderHit("/chat", chat.id, chat.name, m.text, {messageId:m.id}));
+    }
+  }
+  const distance = e => Math.abs(Date.parse(e.date) - Date.parse(today));
+  events.slice().sort((a,b) => distance(a)-distance(b)).forEach(e => add("/agenda", e, e.title, [e.date,e.time,e.description].join(" · ")));
+  return hits;
+}
+
 function route(input, init={}) {
   const url = new URL(input,"https://demo.invalid");
   const path = decodeURIComponent(url.pathname.slice(4));
@@ -69,6 +93,7 @@ function route(input, init={}) {
   const method = init.method ?? "GET";
   const body = JSON.parse(init.body ?? "{}");
   const id = crypto.randomUUID();
+  if (path === "/finder") return find(body.query);
   if (path === "/me") return {user,company,role:"owner",profile:"titolare",permissions:effectivePermissions("owner",null,modules),terms,modules,roleTitle:"Titolare",customRole:null};
   if (path === "/badges") return {
     chat:chats.reduce((n,c)=>n+c.unread,0),tasks:tasks.filter(t=>t.priority==="high" && t.columnId!=="done").length,
@@ -114,6 +139,10 @@ function route(input, init={}) {
   }
   if (child) return offline();
   if (method==="GET" && !recordId) {
+    if (key==="/quotes" && query.get("anagrafica")==="1") {
+      const codeOf = clientCodeResolver(patients.map(p => ({id:p.id,code:p.id,name:p.name})));
+      return quotes.map(q => ({...q,clientCode:codeOf(q)}));
+    }
     if (key==="/calendar/events") return events.filter(e=>e.date>=query.get("from") && e.date<query.get("to"));
     if (key==="/inventory/items") return stock.filter(item=>
       (!item.archivedAt || query.has("includeArchived")) &&

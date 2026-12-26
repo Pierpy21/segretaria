@@ -11,6 +11,8 @@ export interface Quote {
   isAiGenerated: boolean;
   /** Bene del cliente collegato */
   assetId?: string | null;
+  /** Codice della scheda cliente, se il collegamento è certo (GET /api/quotes?anagrafica=1) */
+  clientCode?: string;
 }
 
 export interface StatusMeta {

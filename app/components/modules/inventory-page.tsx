@@ -182,7 +182,7 @@ export default function InventoryPage() {
         </div>
 
         <div className="px-4 py-3 border-b border-line flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-ink">
-          <label className="flex items-center gap-2 cursor-pointer">
+          <label data-finder="below" className="flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
               checked={filters.belowReorder}

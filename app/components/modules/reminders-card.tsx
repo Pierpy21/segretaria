@@ -56,7 +56,7 @@ export default function RemindersCard({ state, canWrite, compact = false }: Remi
             <Check aria-hidden="true" size={15} strokeWidth={3} className="pointer-events-none col-start-1 row-start-1 text-white opacity-0 peer-checked:opacity-100"/>
           </span>}
           <span className="flex-1 min-w-0">
-            <span className={`block text-sm font-medium [overflow-wrap:anywhere] ${done ? "text-ink-muted line-through" : ""}`}>{item.text}</span>
+            <span data-finder={"rem-" + item.id} className={`block text-sm font-medium [overflow-wrap:anywhere] ${done ? "text-ink-muted line-through" : ""}`}>{item.text}</span>
             {!compact && !done && <span className="block text-xs text-ink-muted mt-0.5">Priorità {priorities[item.priority].toLowerCase()}</span>}
           </span>
           <time className="text-[13px] font-semibold tabular-nums text-ink-muted">{item.time}</time>

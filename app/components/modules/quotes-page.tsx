@@ -6,7 +6,7 @@ import { revealDetail } from "@/app/lib/reveal-detail";
 import { useSearchParams } from "next/navigation";
 
 import { useState, type FormEvent } from "react";
-import { Plus, X, Check, XCircle, Printer, Trash2, LoaderCircle } from "lucide-react";
+import { Plus, X, Check, Pencil, Sparkles, Trash2, LoaderCircle } from "lucide-react";
 import QuotesTable from "@/app/components/quotas-table";
 import { quoteStatusMap } from "@/app/constants/quotes";
 import { apiFetch } from "@/app/lib/api-client";
@@ -16,10 +16,12 @@ import { useTerms } from "@/app/hooks/use-terms";
 import { refreshBadges } from "@/app/hooks/use-sidebar-badges";
 import { can } from "@/lib/auth/permissions";
 import { Skeleton, ErrorState } from "@/app/components/ui/async-state";
+import { QuotePrintButton, QuoteStatusBadge } from "@/app/components/modules/quote-print";
+import { BTN_PRIMARY, BTN_SECONDARY } from "@/app/components/modules/settings-shared";
 import AssetSelect from "@/app/components/modules/asset-select";
 import { parseAmount } from "@/app/lib/amount";
 import type { Quote, QuoteStatus } from "@/app/types/quotes";
-import type { CreateQuoteInput } from "@/app/types/api";
+import type { ClientResponse, CreateQuoteInput } from "@/app/types/api";
 
 interface QuoteForm {
   client: string;
@@ -44,7 +46,7 @@ function errorMessage(err: unknown): string {
 export default function QuotesPage() {
   const practice = usePractice();
   const params = useSearchParams();
-  const quotesHook = useApiData<Quote[]>("/api/quotes");
+  const quotesHook = useApiData<Quote[]>("/api/quotes?anagrafica=1");
   const quotes = quotesHook.data ?? [];
   const { data: me } = useMe();
   const terms = useTerms();
@@ -63,6 +65,11 @@ export default function QuotesPage() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   const selectedQuote = quotes.find(q => q.id === selectedId) ?? null;
+  // Solo anagrafica, per il foglio di stampa
+  const clientHook = useApiData<ClientResponse>(
+    selectedQuote?.clientCode && can(me?.permissions, "clients:read")
+      ? `/api/clients/${encodeURIComponent(selectedQuote.clientCode)}?stampa=1` : null
+  );
   const filtered = statusFilter === "all" ? quotes : quotes.filter(q => q.status === statusFilter);
 
   // Aggiornamento stato ottimistico con rollback
@@ -74,7 +81,7 @@ export default function QuotesPage() {
         method: "PATCH",
         body: JSON.stringify({ status }),
       });
-      quotesHook.mutate(list => (list ?? []).map(x => (x.id === q.id ? updated : x)));
+      quotesHook.mutate(list => (list ?? []).map(x => (x.id === q.id ? { ...updated, clientCode: x.clientCode } : x)));
       refreshBadges();
     } catch (err) {
       quotesHook.mutate(list => (list ?? []).map(x => (x.id === q.id ? { ...x, status: q.status } : x)));
@@ -144,13 +151,15 @@ export default function QuotesPage() {
           method: "PATCH",
           body: JSON.stringify(payload),
         });
-        quotesHook.mutate(list => (list ?? []).map(x => (x.id === updated.id ? updated : x)));
+        quotesHook.mutate(list => (list ?? []).map(x => x.id === updated.id
+          ? { ...updated, clientCode: x.client === updated.client ? x.clientCode : undefined } : x));
       } else {
         const created = await apiFetch<Quote>("/api/quotes", { method: "POST", body: JSON.stringify(payload) });
         quotesHook.mutate(list => [created, ...(list ?? [])]);
         setStatusFilter("all");
         setSelectedId(created.id);
       }
+      quotesHook.reload(); // ricalcola il collegamento con la scheda cliente
       refreshBadges();
       closeModal();
       setForm(EMPTY_FORM);
@@ -170,7 +179,7 @@ export default function QuotesPage() {
   };
 
   return (
-    <div className={`grid grid-cols-1 ${selectedQuote ? "xl:grid-cols-[minmax(0,1fr)_340px]" : ""} gap-4 items-start`}>
+    <div className={`grid grid-cols-1 ${selectedQuote ? "xl:grid-cols-[minmax(0,1fr)_370px]" : ""} gap-4 items-start`}>
       {/* ── Main column ── */}
       <div className={`space-y-4 min-w-0 ${selectedQuote ? "max-xl:hidden" : ""}`}>
         {/* Header */}
@@ -193,6 +202,7 @@ export default function QuotesPage() {
             {STATUS_STATES.map(s => (
               <button
                 key={s}
+                data-finder={s}
                 aria-pressed={statusFilter === s}
                 onClick={() => { setSelectedId(null); setStatusFilter(s); if (s === "quote_sent") practice(1); if (s === "all") practice(2); }}
                 className={`px-2.5 min-h-10 rounded-xl text-xs font-semibold transition-colors
@@ -242,104 +252,60 @@ export default function QuotesPage() {
         )}
       </div>
 
-      {/* ── Sidebar ── */}
+      {/* ── Dettaglio ── */}
       {selectedQuote && (
-        <div key={selectedQuote.id} ref={revealDetail} className="quote-detail bg-surface rounded-2xl border border-line p-4 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto [overflow-wrap:anywhere]">
-          <div className="sticky top-0 bg-surface flex items-center justify-between mb-3 border-b border-line pb-2">
-            <p className="text-sm font-semibold text-ink">Dettaglio {terms.quoteSingular}</p>
-            <button onClick={() => setSelectedId(null)} className="p-1 rounded-lg text-ink-muted hover:bg-surface-muted" aria-label="Chiudi dettaglio">
-              <span className="xl:hidden font-bold text-xs underline">Elenco</span><X className="hidden xl:block" size={16} />
+        <div key={selectedQuote.id} ref={revealDetail} className="quote-detail bg-surface rounded-2xl border border-line p-4 sm:p-5 text-sm wrap-anywhere space-y-4 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto">
+          <div className="flex items-center justify-between">
+            <QuoteStatusBadge quote={selectedQuote} />
+            <button type="button" aria-label="Chiudi dettaglio" className="flex items-center gap-1 p-2 rounded-lg text-xs font-semibold hover:bg-surface-muted" onClick={() => setSelectedId(null)}>
+              <span className="xl:hidden">Elenco</span><X size={17} />
             </button>
           </div>
           {actionError && <div className="xl:hidden"><ErrorState message={actionError}/></div>}
 
-          <div className="space-y-3">
+          <div>
+            <small className="text-ink-muted">{terms.clientSingular}</small>
+            <h2 data-finder="record" className="text-xl leading-tight">{selectedQuote.client}</h2>
+            <p className="mt-1 text-xs text-ink-muted">{selectedQuote.date} · {selectedQuote.id}</p>
+          </div>
+          <div className="py-4 border-y border-line">
+            <h3 className="font-semibold">{selectedQuote.type}</h3>
+            <strong className="text-3xl tracking-tight tabular-nums">{selectedQuote.amount}</strong>
+          </div>
+          {canSensitive && selectedQuote.description && (
             <div>
-              <p className="text-[10px] font-bold uppercase text-ink-muted mb-1">Codice</p>
-              <p className="text-sm font-semibold text-ink">{selectedQuote.id}</p>
+              <small className="text-ink-muted">{terms.sensitiveData}</small>
+              <p className="whitespace-pre-wrap leading-relaxed">{selectedQuote.description}</p>
             </div>
-            <div>
-              <p className="text-[10px] font-bold uppercase text-ink-muted mb-1">{terms.clientSingular}</p>
-              <p className="text-sm text-ink">{selectedQuote.client}</p>
-            </div>
-            <div>
-              <p className="text-[10px] font-bold uppercase text-ink-muted mb-1">Prestazione</p>
-              <p className="text-sm text-ink">{selectedQuote.type}</p>
-            </div>
-            <div>
-              <p className="text-[10px] font-bold uppercase text-ink-muted mb-1">Preventivo Economico</p>
-              <p className="text-lg font-bold text-ink">{selectedQuote.amount}</p>
-            </div>
-            <div>
-              <p className="text-[10px] font-bold uppercase text-ink-muted mb-1">Data Elaborazione</p>
-              <p className="text-sm text-ink">{selectedQuote.date}</p>
-            </div>
-            <div>
-              <p className="text-[10px] font-bold uppercase text-ink-muted mb-1">Stato</p>
-              <div
-                className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full"
-                style={{ backgroundColor: statusMap[selectedQuote.status].bg, color: statusMap[selectedQuote.status].text }}
-              >
-                {statusMap[selectedQuote.status].label}
+          )}
+
+          {canWrite && selectedQuote.isAiGenerated && selectedQuote.status === "pending_ai" && (
+            <div className="p-4 rounded-2xl border border-pink/20 bg-pink/10">
+              <strong className="flex items-center gap-2"><Sparkles size={16} className="text-pink" /> Bozza AI</strong>
+              <p className="mt-1 mb-3">Controlla la prestazione e l’importo prima dell’invio.</p>
+              <div className="flex justify-end gap-2">
+                <button className={BTN_SECONDARY} onClick={() => void updateStatus(selectedQuote, "declined")}>Scarta</button>
+                <button className={BTN_PRIMARY} onClick={() => void updateStatus(selectedQuote, "quote_sent")}>
+                  <Check size={15} /> Approva e invia
+                </button>
               </div>
             </div>
-            {canSensitive && (
-              <div>
-                <p className="text-[10px] font-bold uppercase text-ink-muted mb-1">{terms.sensitiveData}</p>
-                <p className="text-xs text-ink-muted leading-snug">{selectedQuote.description}</p>
-              </div>
+          )}
+
+          {clientHook.error ? <ErrorState message="Anagrafica non disponibile." onRetry={clientHook.reload} />
+            : clientHook.loading ? <p role="status">Caricamento anagrafica…</p>
+            : !selectedQuote.clientCode && (
+              <p className="text-xs text-ink-muted">Anagrafica non collegata. In stampa comparirà solo il nominativo.</p>
             )}
 
-            {canWrite && selectedQuote.isAiGenerated && selectedQuote.status === "pending_ai" && (
-              <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200">
-                <p className="text-[10px] font-bold text-emerald-800 mb-2">Bozza generata dall&apos;AI</p>
-                <p className="text-xs text-emerald-800 leading-snug mb-3">
-                  {terms.quoteSingular} precompilato dall&apos;assistente AI in base alla richiesta del {clientLabel}. Verifica le prestazioni e approva l&apos;invio.
-                </p>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => void updateStatus(selectedQuote, "declined")}
-                    className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-emerald-800 bg-surface border border-emerald-200 hover:bg-emerald-50"
-                  >
-                    <XCircle size={12} /> Scarta
-                  </button>
-                  <button
-                    onClick={() => void updateStatus(selectedQuote, "quote_sent")}
-                    className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-white bg-accent hover:bg-accent-hover"
-                  >
-                    <Check size={12} /> Approva e invia
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {selectedQuote.status === "quote_sent" && (
-              <button onClick={() => window.print()} className="w-full flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-semibold text-ink bg-surface-muted hover:bg-line">
-                <Printer size={12} /> Stampa o salva in PDF
+          <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-line">
+            {!modal && !clientHook.loading && !clientHook.error && <QuotePrintButton quote={selectedQuote} client={clientHook.data} />}
+            {canWrite && <>
+              <button className={`${BTN_SECONDARY} flex items-center gap-1.5 min-h-11`} onClick={() => openEdit(selectedQuote)}><Pencil size={15} /> Modifica</button>
+              <button className="ml-auto size-11 grid place-items-center rounded-xl text-ink-muted hover:bg-red-50 hover:text-red-800" aria-label="Elimina preventivo" title="Elimina preventivo" onClick={() => void deleteQuote(selectedQuote)}>
+                <Trash2 size={16} />
               </button>
-            )}
-
-            {selectedQuote.status === "approved" && (
-              <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200">
-                <p className="text-[10px] font-bold text-emerald-800">✓ {terms.statusApproved}</p>
-                <p className="text-[10px] text-emerald-800 mt-1">Piano di cura accettato con firma digitale. Pronto per la fatturazione o acconto.</p>
-              </div>
-            )}
-
-            {canWrite && <div className="flex gap-2 pt-3 border-t border-line">
-              <button
-                onClick={() => openEdit(selectedQuote)}
-                className="flex-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-ink bg-surface border border-line hover:bg-surface-muted"
-              >
-                Modifica
-              </button>
-              <button
-                onClick={() => void deleteQuote(selectedQuote)}
-                className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-red-800 bg-red-50 border border-red-200 hover:bg-red-100"
-              >
-                <Trash2 size={12} /> Elimina
-              </button>
-            </div>}
+            </>}
           </div>
         </div>
       )}
@@ -357,30 +323,38 @@ export default function QuotesPage() {
               </button>
             </div>
             <div className="space-y-2.5">
+              <label className="block text-xs font-semibold" htmlFor="estimate-client">{terms.clientSingular}</label>
               <input
+                id="estimate-client"
                 value={form.client}
                 onChange={e => setForm({ ...form, client: e.target.value })}
                 placeholder={`Nome e cognome ${clientLabel}`}
                 className="w-full rounded-xl px-3 py-2 text-sm text-ink bg-surface-muted border border-line outline-none focus:border-accent"
               />
               <AssetSelect value={form.assetId} clientName={form.client} onChange={assetId => setForm({ ...form, assetId })} />
+              <label className="block text-xs font-semibold" htmlFor="estimate-type">Prestazione o servizio</label>
               <input
+                id="estimate-type"
                 value={form.type}
                 onChange={e => setForm({ ...form, type: e.target.value })}
-                placeholder="Prestazione o servizio"
+                placeholder="Descrivi la prestazione"
                 className="w-full rounded-xl px-3 py-2 text-sm text-ink bg-surface-muted border border-line outline-none focus:border-accent"
               />
+              <label className="block text-xs font-semibold" htmlFor="estimate-amount">Importo (€)</label>
               <input
+                id="estimate-amount"
                 value={form.amount}
                 onChange={e => setForm({ ...form, amount: e.target.value })}
                 inputMode="decimal"
-                placeholder="Importo preventivo (es. 1450 o €1.450)"
+                placeholder="Es. 1.450,00"
                 className="w-full rounded-xl px-3 py-2 text-sm text-ink bg-surface-muted border border-line outline-none focus:border-accent"
               />
+              <label className="block text-xs font-semibold" htmlFor="estimate-description">Dettagli e note</label>
               <textarea
+                id="estimate-description"
                 value={form.description}
                 onChange={e => setForm({ ...form, description: e.target.value })}
-                placeholder="Dettagli e note"
+                placeholder="Note interne, escluse dalla stampa"
                 rows={3}
                 className="w-full rounded-xl px-3 py-2 text-sm text-ink bg-surface-muted border border-line outline-none focus:border-accent resize-none"
               />

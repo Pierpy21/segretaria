@@ -2,11 +2,12 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { CheckCircle2, Compass, X } from "lucide-react";
+import { ArrowRight, RotateCcw, Search, X } from "lucide-react";
 import { visibleNavItems, type NavArea } from "@/app/constants/navigation";
 import { useMe } from "@/app/hooks/use-me";
 import { can } from "@/lib/auth/permissions";
 
+/** Guida di AriA: benvenuto → dove trovarla → esercizio della sezione. */
 type Exercise = [title: string, first: string, second: string, feedback: string];
 
 const exercises: Record<string, Exercise> = {
@@ -22,68 +23,161 @@ const exercises: Record<string, Exercise> = {
 };
 
 type Step = 1 | 2;
+type Mode = "welcome" | "here" | "guide" | "closed";
 interface Practice {
-  open: boolean;
-  toggle: () => void;
-  restart: () => void;
+  mode: Mode;
+  show: (mode: Mode) => void;
   complete: (step: Step) => void;
-  exercise: Exercise;
+  /** Assente nelle pagine senza esercizio (es. dettaglio articolo) */
+  exercise: Exercise | undefined;
   completed: number;
 }
 
 const Context = createContext<Practice | null>(null);
 const noop = () => {};
-export const usePracticeOpen = () => useContext(Context)?.open ?? false;
 export const usePractice = () => useContext(Context)?.complete ?? noop;
+
+const MODES: readonly string[] = ["welcome", "here", "guide", "closed"];
+const OFFLINE = process.env.NEXT_PUBLIC_OFFLINE_PREVIEW === "1";
+/** Riserva quando localStorage non è disponibile (navigazione privata, anteprima locale) */
+const memory = new Map<string, Mode>();
+
+function savedMode(key: string): Mode {
+  if (typeof window === "undefined") return "closed";
+  const current = memory.get(key);
+  if (current || OFFLINE) return current ?? "welcome";
+  try {
+    const saved = window.localStorage.getItem(key);
+    return saved && MODES.includes(saved) ? saved as Mode : "welcome";
+  } catch {
+    return "welcome";
+  }
+}
+
+function saveMode(key: string, mode: Mode) {
+  memory.set(key, mode);
+  if (OFFLINE) return;
+  try {
+    window.localStorage.setItem(key, mode);
+  } catch {
+    // Resta in memoria fino al ricaricamento
+  }
+}
 
 export function PracticeProvider({ area, children }: { area: NavArea; children: ReactNode }) {
   const { data: me } = useMe();
   const path = usePathname();
-  const [open, setOpen] = useState(false);
+  const [state, setState] = useState<{ key: string; mode: Mode } | null>(null);
   const [completed, setCompleted] = useState(0);
-  const current = visibleNavItems(area, me).some(item => item.href === path);
-  const exercise = exercises[path.replace(/^\/contabile\//, "/")];
-  const available = current && exercise && (path !== "/" || can(me?.permissions, "calendar:read"));
-  const value: Practice | null = available ? {
-    open, exercise, completed,
-    toggle: () => {
-      setOpen(!open);
-      setCompleted(0);
-    },
-    restart: () => setCompleted(0),
-    complete: open ? step => setCompleted(prev => step === prev + 1 ? step : prev) : noop,
+  const key = `segretaria.aria.practice.${me?.company?.id}.${me?.user.id}`;
+  const mode: Mode = state?.key === key ? state.mode : me?.company ? savedMode(key) : "closed";
+  const available = visibleNavItems(area, me).some(item => item.href === path)
+    && (path !== "/" || can(me?.permissions, "calendar:read"));
+  const exercise = available ? exercises[path.replace(/^\/contabile\//, "/")] : undefined;
+
+  function show(next: Mode) {
+    setState({ key, mode: next });
+    setCompleted(0);
+    saveMode(key, next);
+  }
+
+  const value: Practice | null = me?.company ? {
+    mode, show, exercise, completed,
+    complete: mode === "guide" && exercise ? step => setCompleted(prev => step === prev + 1 ? step : prev) : noop,
   } : null;
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
-export function PracticeButton() {
-  const p = useContext(Context);
-  if (!p) return null;
-  return <button aria-expanded={p.open} onClick={p.toggle} className="shrink-0 flex gap-1.5 items-center justify-center rounded-xl border border-transparent px-2.5 sm:px-4 h-10 bg-blush text-guide-ink hover:border-current font-bold text-sm">
-    <Compass size={18}/>Guida
+/** Comandi della guida per la ricerca */
+export function useGuideControls() {
+  const guide = useContext(Context);
+  return {
+    restart: guide?.exercise ? () => guide.show("guide") : undefined,
+    closeGuide: () => guide?.show("closed"),
+  };
+}
+
+export function AriaName() {
+  return <span className="whitespace-nowrap font-extrabold tracking-tight">Ar<span className="text-pink">iA</span></span>;
+}
+
+/** Testolina di AriA: si solleva quando la guida o la ricerca è aperta */
+export function AriaHead({ className, active = false }: { className: string; active?: boolean }) {
+  return <span aria-hidden="true" className={`block shrink-0 aspect-[1000/760] bg-contain bg-center bg-no-repeat transition-transform motion-reduce:transition-none ${
+    active ? "bg-[url(/aria/testa-attiva.svg)] -translate-y-0.5" : "bg-[url(/aria/testa.svg)]"} ${className}`}/>;
+}
+
+const MOODS = {
+  felice: "bg-[url(/aria/felice.webp)]",
+  curiosa: "bg-[url(/aria/curiosa.webp)]",
+  sorpresa: "bg-[url(/aria/sorpresa.webp)]",
+};
+const ACTION = "inline-flex items-center justify-center gap-1.5 min-h-11 rounded-xl px-3 text-sm font-semibold hover:bg-line";
+const ACTION_MAIN = "inline-flex items-center justify-center gap-1.5 min-h-11 rounded-xl px-4 text-sm font-bold bg-brand text-white hover:bg-brand-hover";
+
+interface AriaProps {
+  onSearch: (opener: HTMLElement) => void;
+}
+
+/** La testolina: porta avanti la guida oppure, a guida chiusa o finita, apre la ricerca. */
+export function AriaTrigger({ onSearch, searching }: AriaProps & { searching: boolean }) {
+  const guide = useContext(Context);
+  if (!guide) return null;
+  const open = guide.mode !== "closed";
+  const asks = !open || guide.completed === 2;
+  const label = asks ? "Chiedi ad AriA"
+    : guide.mode === "guide" ? "Chiudi la guida di AriA"
+    : guide.mode === "welcome" ? "Continua con AriA" : "Inizia la guida con AriA";
+  return <button type="button" className="shrink-0 inline-flex items-center gap-1.5 h-11 pl-2 pr-3 rounded-xl bg-blush text-brand text-lg leading-none font-extrabold tracking-tight active:scale-95" aria-expanded={searching || open}
+    aria-controls={open && !asks ? "aria-guide" : undefined} aria-label={label} title={label}
+    aria-haspopup={asks ? "dialog" : undefined}
+    onClick={e => asks
+      ? onSearch(e.currentTarget)
+      : guide.show(guide.mode === "welcome" ? "here" : guide.mode === "here" ? "guide" : "closed")}>
+    <AriaHead className="w-8" active={searching || open}/><span>AriA</span>
   </button>;
 }
 
-export function PracticePanel() {
-  const p = useContext(Context);
-  if (!p?.open) return null;
-  const [title, first, second, feedback] = p.exercise;
-  const done = p.completed === 2;
-  return <section aria-label="Impara facendo" className="order-last col-span-full w-full rounded-2xl bg-blush text-guide-ink p-4 sm:px-5">
-    <div className="flex items-center gap-3">
-      <span className="text-sm font-bold">{done ? "2 su 2" : "Passaggio " + (p.completed + 1) + " di 2"}</span>
-      <div className="flex gap-1 flex-1 max-w-24" aria-hidden="true">
-        {[1, 2].map(n => <span key={n} className={n <= p.completed ? "flex-1 rounded-full h-1.5 bg-current" : "flex-1 rounded-full h-1.5 bg-white/70"}/>)}
-      </div>
-      <button onClick={p.toggle} aria-label="Chiudi guida" className="ml-auto size-11 grid place-items-center -my-3 -mr-2"><X size={21}/></button>
+export function AriaCard({ onSearch }: AriaProps) {
+  const guide = useContext(Context);
+  if (!guide || guide.mode === "closed") return null;
+  const { mode, exercise, completed, show } = guide;
+  const done = completed === 2;
+  const mood: keyof typeof MOODS = mode === "welcome" || done ? "felice" : mode === "here" || completed ? "sorpresa" : "curiosa";
+  return <section id="aria-guide" aria-label="Guida di AriA"
+    className="relative order-last col-span-full w-full grid grid-cols-[5.5rem_minmax(0,1fr)] sm:grid-cols-[8rem_minmax(0,1fr)] xl:grid-cols-[8rem_minmax(0,1fr)_auto] items-center gap-x-4 sm:gap-x-6 gap-y-3 rounded-[24px] border border-pink/20 bg-linear-to-r from-pink/15 to-surface p-4 pr-11 sm:px-6">
+    <div aria-hidden="true" className={`h-28 sm:h-32 sm:max-xl:row-span-2 bg-contain bg-center bg-no-repeat ${MOODS[mood]}`}/>
+    <div role="status" aria-atomic="true" className="min-w-0 max-w-prose text-sm sm:text-base font-medium leading-snug">
+      {mode === "welcome" ? <>
+        <p className="mb-1 text-xs font-bold text-ink-muted">La tua assistente</p>
+        <p><strong className="block mb-1 text-xl sm:text-3xl font-extrabold tracking-tight">Ciao, io sono <AriaName/>.</strong> Sarò la tua spalla che ti accompagnerà lungo la guida!</p>
+      </> : mode === "here" ? <>
+        <h2 className="mb-1 text-xl sm:text-2xl leading-tight">Mi troverai sempre disponibile qui</h2>
+        <p>Tocca la mia testolina per iniziare la guida. Quando hai finito, toccala di nuovo per cercare in tutta SegretarIA.</p>
+      </> : exercise ? <>
+        <div className="flex items-center gap-1.5 mb-1 text-xs font-bold text-ink-muted"><AriaName/> · {done ? "2 su 2" : `Passaggio ${completed + 1} di 2`}
+          <progress className="max-sm:hidden w-16 h-1.5 appearance-none overflow-hidden rounded-full bg-white [&::-webkit-progress-bar]:bg-white [&::-webkit-progress-value]:bg-pink [&::-moz-progress-bar]:bg-pink" aria-hidden="true" max={2} value={completed}/>
+        </div>
+        <h2 className="mb-1 text-xl sm:text-2xl leading-tight">{done ? "Guida completata" : exercise[0]}</h2>
+        <p>{exercise[completed + 1]}{done && " Ora tocca la mia testolina per cercare in tutta SegretarIA."}</p>
+      </> : <>
+        <h2 className="mb-1 text-xl sm:text-2xl leading-tight"><AriaName/></h2>
+        <p>Apri una sezione dal menu per iniziare un esercizio, oppure usa la ricerca.</p>
+      </>}
     </div>
-    <div role="status" aria-atomic="true" className="mt-2">
-      <h2 className="font-extrabold text-xl leading-tight flex items-center gap-2">{done ? <><CheckCircle2 size={21}/>Guida completata</> : title}</h2>
-      <p className="text-base sm:text-lg font-semibold leading-snug mt-1 max-w-prose">{done ? feedback : p.completed ? second : first}</p>
+    <div className="max-sm:col-span-full flex flex-wrap items-center gap-1.5">
+      {mode !== "guide" ? (
+        <button className={ACTION_MAIN} onClick={() => show(mode === "welcome" ? "here" : "guide")}>
+          {mode === "welcome" ? "Piacere, AriA!" : "Inizia la guida"} <ArrowRight size={17}/>
+        </button>
+      ) : done ? <>
+        <button className={ACTION_MAIN} onClick={() => show("closed")}>Fine</button>
+        <button className={ACTION} onClick={() => show("guide")}>Riprova</button>
+      </> : <>
+        <button className={ACTION} onClick={e => onSearch(e.currentTarget)}><Search size={16}/> Cerca</button>
+        <button className={ACTION} aria-label="Rivedi la presentazione" title="Rivedi la presentazione" onClick={() => show("welcome")}><RotateCcw size={16}/></button>
+      </>}
     </div>
-    {done && <div className="flex gap-5 mt-3 text-base font-bold">
-      <button onClick={p.toggle} className="min-h-11 px-5 bg-white rounded-xl">Fine</button>
-      <button onClick={p.restart} className="min-h-11 underline underline-offset-4">Riprova</button>
-    </div>}
+    <button className="absolute top-1 right-1 size-10 grid place-items-center rounded-xl hover:bg-line" onClick={() => show("closed")} aria-label="Chiudi guida"><X size={19}/></button>
   </section>;
 }

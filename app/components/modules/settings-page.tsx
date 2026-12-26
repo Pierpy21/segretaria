@@ -3,6 +3,7 @@
 import { usePractice } from "../layout/practice";
 
 import { useCallback, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useApiData } from "@/app/hooks/use-api-data";
 import { useMe } from "@/app/hooks/use-me";
 import { ErrorState, Skeleton } from "@/app/components/ui/async-state";
@@ -21,7 +22,8 @@ import InventoryCategoriesCard from "@/app/components/modules/settings-inventory
 /** Impostazioni dello studio: settore, moduli, terminologia, tipi di appuntamento, magazzino, ruoli e membri. */
 export default function SettingsPage() {
   const practice = usePractice();
-  const [group, setGroup] = useState("Studio");
+  const params = useSearchParams();
+  const [group, setGroup] = useState(params.get("gruppo") ?? "Studio");
   const { data: me, loading: meLoading } = useMe();
   const canManage = can(me?.permissions, "settings:manage");
   const canManageMembers = can(me?.permissions, "members:manage");
